@@ -1,0 +1,17 @@
+// Fibonacci program. Upper hex digit = opcode, lower = operand.
+51 //  0 LDI 1
+4E //  1 STA 14
+50 //  2 LDI 0
+4F //  3 STA 15
+E0 //  4 OUT
+1E //  5 LDA 14
+2F //  6 ADD 15
+4E //  7 STA 14
+E0 //  8 OUT
+1F //  9 LDA 15
+2E // 10 ADD 14
+7D // 11 JC  13
+63 // 12 JMP 3
+F0 // 13 HLT
+00 // 14 data
+00 // 15 data

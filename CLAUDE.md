@@ -1,0 +1,42 @@
+# SAP-1 8-bit computer in SystemVerilog
+
+Built one chunk at a time.
+
+## Plan
+
+1. ALU (done)
+2. Registers (done)
+3. Program counter (done)
+4. RAM 16x8 (done)
+5. Shared bus (done)
+6. Control unit (done)
+7. Full CPU (done, synthesizes cleanly for xc7z020clg484-1)
+8. FPGA (done: bitstream generated for J18 = 1.8 V, not yet tried on the board)
+
+## Rules
+
+- Every chunk gets a module, a self-checking testbench and a `run_<name>.tcl`.
+- Explain each chunk simply (see NOTES.md).
+- Only change files inside this folder.
+
+## Running a simulation
+
+From this folder:
+
+    C:\Xilinx\Vivado\2020.2\bin\vivado.bat -mode batch -source run_<name>.tcl
+
+If Vivado says `'compile.bat' is not recognized`, the terminal has
+`NoDefaultCurrentDirectoryInExePath` set (Claude Code does this). Clear it for
+that command first: `Remove-Item Env:NoDefaultCurrentDirectoryInExePath`.
+Run one Vivado simulation at a time.
+
+`run_synth.tcl` synthesizes `cpu.sv` and reports latches and critical warnings.
+
+`run_alu.tcl` recreates `alu_project`, which erases the implementation results in it.
+
+`run_impl.tcl` places and routes `fpga_top.sv` for the ZedBoard, then
+`run_bitstream.tcl` makes the bitstream. Results go in `fpga_impl`.
+Check jumper J18 before programming (see NOTES.md).
+
+Synthesis scripts must `cd` into their output folder before `synth_design`.
+Otherwise Vivado deletes `fibonacci.mem` from this folder when it finishes.

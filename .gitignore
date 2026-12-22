@@ -1,0 +1,7 @@
+# Vivado output: rebuilt by the run_*.tcl scripts
+*_project/
+fpga_impl/
+.Xil/
+*.log
+*.jou
+*.str
