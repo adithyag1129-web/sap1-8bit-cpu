@@ -1,7 +1,8 @@
 # SAP-1 8-bit CPU in SystemVerilog
 
-A small 8-bit computer based on the SAP-1 ("Simple As Possible") teaching
-design, written in SystemVerilog and built for the ZedBoard FPGA board.
+- An 8-bit CPU with 11 instructions, based on the SAP-1 ("Simple As Possible") teaching design
+- Self-checking testbenches, all passing, including 300 random programs checked against a software model
+- Meets 100 MHz on a Zynq-7020 (ZedBoard) with 92 LUTs and 94 flip-flops
 
 > **Not tested on a real board yet.** Everything below comes from simulation
 > and from Vivado's place-and-route reports. A bitstream has been generated,
@@ -18,26 +19,47 @@ design, written in SystemVerilog and built for the ZedBoard FPGA board.
 
 ```mermaid
 flowchart LR
-    BUS{{"8-bit shared bus (multiplexer)"}}
+    CU["Control unit<br/>+ carry and zero flags"]
+    BUS{{"8-bit shared bus<br/>(multiplexer)"}}
+    PC["Program counter<br/>4-bit"]
+    MAR["Address register<br/>4-bit"]
+    RAM["RAM<br/>16 x 8"]
+    IR["Instruction register"]
+    A["A register"]
+    B["B register"]
+    ALU["ALU<br/>add / subtract"]
+    OUT["Output register"]
+    LEDS["8 LEDs"]
 
-    PC["Program counter<br/>4-bit"] <--> BUS
-    BUS --> MAR["Address register<br/>4-bit"]
-    MAR -->|address| RAM["RAM<br/>16 x 8"]
+    PC <--> BUS
+    BUS --> MAR
+    MAR -->|address| RAM
     RAM <--> BUS
-    BUS --> IR["Instruction register"]
+    BUS --> IR
     IR -->|operand| BUS
-    BUS <--> A["A register"]
-    BUS --> B["B register"]
-    A --> ALU["ALU<br/>add / subtract"]
+    BUS <--> A
+    BUS --> B
+    A --> ALU
     B --> ALU
     ALU -->|result| BUS
-    BUS --> OUT["Output register"]
-    OUT --> LEDS["8 LEDs"]
+    BUS --> OUT
+    OUT --> LEDS
 
-    IR -->|opcode| CU["Control unit<br/>+ carry and zero flags"]
+    IR -->|opcode| CU
     ALU -->|carry, zero| CU
-    CU -.->|control signals to every block| BUS
+
+    CU -.->|count, jump| PC
+    CU -.->|load| MAR
+    CU -.->|write| RAM
+    CU -.->|load| IR
+    CU -.->|load| A
+    CU -.->|load| B
+    CU -.->|subtract| ALU
+    CU -.->|load| OUT
+    CU -.->|source select| BUS
 ```
+
+Solid lines carry data. Dotted lines are control signals.
 
 | File | Part |
 |---|---|
@@ -143,7 +165,30 @@ tool reports, not measurements from a board.
 | Size | 92 LUTs, 94 flip-flops |
 | Latches, routing errors, critical warnings | 0 |
 
-The wrapper slows the CPU to 20 steps per second so the LEDs can be followed.
+### Why 100 MHz, if the CPU runs at 20 steps per second?
+
+They measure different things. 100 MHz is how fast the circuit is able to work.
+20 steps per second is how often the wrapper lets it take a step, so that a
+person can follow the LEDs.
+
+The CPU does not get a slow clock. A clock buffer with an enable (BUFGCE) passes
+one pulse of the 100 MHz clock out of every 5,000,000 and blocks the rest. Vivado
+does not know that the steps are far apart, so it checks the CPU as if every
+pulse could get through.
+
+The routed design confirms this:
+
+- All 55 clocked cells in the CPU are timed on the 100 MHz clock.
+- Paths between them must finish within one 10 ns period. No multicycle or
+  false-path exceptions relax them.
+- The slowest path in the whole design is inside the CPU: from the A register,
+  through the ALU, to the zero flag. It takes 5.8 ns and has 4.112 ns to spare.
+
+Only the reset button input and the LED outputs are left out of the timing check,
+because a person pressing a button or watching a light needs no exact timing.
+
+### On the board
+
 LD0 to LD7 show the output in binary, and the centre button resets.
 
 To build the bitstream, run `run_impl.tcl` and then `run_bitstream.tcl`. The
@@ -151,3 +196,12 @@ result is `fpga_impl/fpga_top.bit`.
 
 **Before programming a board, check jumper J18.** The reset button is set up for
 1.8 V. See "Before programming" in [NOTES.md](NOTES.md) for 2.5 V and 3.3 V.
+
+## How this was built
+
+This project was developed with [Claude Code](https://claude.com/claude-code) as
+an AI assistant. It helped write the SystemVerilog, testbenches, Vivado scripts
+and documentation, and ran the simulations and FPGA build.
+
+It was built one chunk at a time, starting from the ALU, with each chunk's
+testbench passing before the next one was started.
