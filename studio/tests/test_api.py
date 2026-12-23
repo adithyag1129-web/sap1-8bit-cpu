@@ -90,6 +90,18 @@ def test_breakpoint_poke_and_reset(api):
     assert api.post(f"{url}/poke", json={"address": 16, "value": 0}).status_code == 422
 
 
+def test_history_can_always_be_reproduced(api):
+    url = start(api, "LDA 15\nOUT\nHLT")
+    api.post(f"{url}/poke", json={"address": 15, "value": 7})       # before the first cycle
+    api.post(f"{url}/run", json={})
+    assert api.get("/api/runs").json()[0]["image"][15] == 7
+    api.post(f"{url}/reset")
+    api.post(f"{url}/step", json={})
+    api.post(f"{url}/poke", json={"address": 15, "value": 8})       # partway
+    assert api.post(f"{url}/run", json={}).json()["outputs"] == [8]
+    assert len(api.get("/api/runs").json()) == 1
+
+
 def test_sessions_end(api):
     url = start(api, "HLT")
     assert api.delete(url).status_code == 204

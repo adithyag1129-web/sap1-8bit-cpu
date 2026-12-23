@@ -272,10 +272,16 @@ def create_app(database: Path | str | None = None) -> FastAPI:
 
     @app.post("/api/sessions/{key}/poke", tags=["simulation"])
     def poke(key: str, body: Poke) -> dict:
-        """Change one RAM byte."""
+        """Change one RAM byte. A run changed partway is left out of the history, because
+        loading its program again would not give the same result."""
         session = app.state.sessions.get(key)
         with session.lock:
-            return reply(session, [session.sim.poke(body.address, body.value)])
+            state = session.sim.poke(body.address, body.value)
+            if state.cycle == 0:
+                session.image = list(state.ram)
+            else:
+                session.recorded = True
+            return reply(session, [state])
 
     @app.post("/api/waveform", tags=["simulation"])
     def waveform(body: Waveform) -> Response:
