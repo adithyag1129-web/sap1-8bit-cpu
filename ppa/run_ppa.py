@@ -49,11 +49,14 @@ def run(version: str) -> None:
     paths = inputs(version)
     if git("status", "--porcelain", "--", *map(str, paths), str(ROOT / "ppa" / "ppa.tcl")):
         raise SystemExit(f"{version}: commit the RTL and ppa.tcl first")
-    work = ROOT / "ppa" / "build" / version
-    shutil.rmtree(work, ignore_errors=True)
+    commit = git("rev-parse", "--short=10", "HEAD")
+    work = ROOT / "ppa" / "build" / version / "out"
+    shutil.rmtree(work.parent, ignore_errors=True)
     work.mkdir(parents=True)
+    source = work.parent / "src"             # apart from out: see ppa.tcl
+    source.mkdir()
     for path in paths:
-        shutil.copy(path, work)
+        shutil.copy(path, source)
     environment = {k: v for k, v in os.environ.items()
                    if k.lower() != "nodefaultcurrentdirectoryinexepath"}   # see CLAUDE.md
     done = subprocess.run([VIVADO, "-mode", "batch", "-nojournal", "-log", "vivado.log",
@@ -68,7 +71,7 @@ def run(version: str) -> None:
     best = min((r for r in rows if r["met"] == "1"), key=lambda r: float(r["period_ns"]))
     about = {
         "version": version,
-        "commit": git("rev-parse", "--short=10", "HEAD"),
+        "commit": commit,
         "tool": re.search(r"Vivado v\S+", log)[0],
         "part": "xc7z020clg484-1",
         "mode": "out of context, routed; default synth, opt, place and route",
