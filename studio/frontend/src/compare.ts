@@ -35,3 +35,9 @@ export function worse(v: Version, base: Version | undefined): string[] {
     return c !== null && Math.abs(c) >= 0.05 && c > 0 !== m.higherIsBetter ? [`${m.title} ${percent(c)}`] : [];
   });
 }
+
+/** Total run time against the baseline, in plain words. */
+export function overall(v: Version, base: Version | undefined): string {
+  const c = base && base.id !== v.id ? (100 * (v.fibonacci.ns - base.fibonacci.ns)) / base.fibonacci.ns : 0;
+  return Math.abs(c) < 0.05 ? "as fast as the baseline" : `${Math.abs(c).toFixed(1)}% ${c > 0 ? "slower" : "faster"} overall than the baseline`;
+}

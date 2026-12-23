@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { change, MEASURES, percent, worse, type Version } from "./compare";
+import { change, MEASURES, overall, percent, worse, type Version } from "./compare";
 
 const version = (id: string, luts: number, mhz: number) => ({
   id, title: id, change: "", same_clock: { luts, flip_flops: 48 }, fastest: { mhz },
@@ -21,4 +21,12 @@ test("worse means more area or a lower clock", () => {
   expect(worse(version("x", 40, 100), base)).toEqual(["Highest clock −50.0%", "Fibonacci run time +100.0%"]);
   expect(worse(version("x", 50, 200), base)).toEqual([]);
   expect(change(mhz, version("x", 50, 100), base)).toBeCloseTo(-50);
+});
+
+test("a higher clock count or a slower clock can make a version slower overall", () => {
+  const run = (id: string, ns: number) => ({ id, fibonacci: { ns } }) as unknown as Version;
+  const baseline = run("baseline", 1000);
+  expect(overall(run("x", 1014), baseline)).toBe("1.4% slower overall than the baseline");
+  expect(overall(run("x", 750), baseline)).toBe("25.0% faster overall than the baseline");
+  expect(overall(baseline, baseline)).toBe("as fast as the baseline");
 });
