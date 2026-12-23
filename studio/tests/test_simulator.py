@@ -136,6 +136,11 @@ def test_bad_images_and_step_counts_are_rejected(sim):
         sim.step(0)
 
 
+def test_an_empty_image_is_rejected_not_replaced():
+    with pytest.raises(ValueError):
+        Simulator([])
+
+
 def test_simulators_are_independent():
     with Simulator(assemble("LDI 1\nHLT").image) as one, \
             Simulator(assemble("LDI 2\nHLT").image) as two:

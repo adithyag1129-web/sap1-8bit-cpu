@@ -98,7 +98,11 @@ class Simulator:
             [str(build())], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
             stderr=self._errors, text=True, encoding="utf-8")
         self.history: deque[CpuState] = deque(maxlen=history)
-        self.load(image or [0] * MEMORY_SIZE)
+        try:
+            self.load([0] * MEMORY_SIZE if image is None else image)
+        except BaseException:
+            self.close()
+            raise
 
     # ---- control ----
     def load(self, image: list[int]) -> CpuState:
