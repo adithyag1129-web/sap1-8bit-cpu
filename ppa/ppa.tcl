@@ -3,10 +3,10 @@
 #
 # Every version of the CPU goes through exactly these steps. The search:
 #   1. one run at 10 ns, for comparing size under the same easy constraint
-#   2. every period from 7.0 to 3.0 ns in steps of 0.5
-#   3. steps of 0.1 around the fastest one that passed: from 0.4 slower to 0.9 faster
+#   2. from 6.5 ns down in steps of 0.5 until two in a row miss timing
+#   3. steps of 0.1 around the fastest one that passed: 0.1 slower to 0.7 faster
 # Place and route is not steady: a faster clock can pass where a slower one failed. So
-# every period is tried, and the result is the fastest run that really met timing.
+# the search looks past a miss, and the result is the fastest run that really met timing.
 
 set part xc7z020clg484-1
 set files $argv
@@ -32,7 +32,7 @@ proc attempt {period} {
     set usage [report_utilization -return_string]
     set route [report_route_status -return_string]
     # Worst setup, hold and pulse width, read from the report itself
-    if {![regexp {WNS\(ns\).*?\n[ -]+\n\s+(\S+)\s+\S+\s+\S+\s+\S+\s+(\S+)\s+\S+\s+\S+\s+\S+\s+(\S+)} \
+    if {![regexp {WNS\(ns\).*?\n[ -]+\n\s+(\S+)\s+\S+\s+\S+\s+\S+\s+(\S+)\s+\S+\s+\S+\s+\S+\s+(\S+)\s} \
           $text -> wns whs wpws]} { error "no timing summary" }
     regexp {nets with routing errors\D*(\d+)} $route -> unrouted
     set met [expr {$wns >= 0 && $whs >= 0 && $wpws >= 0 && $unrouted == 0}]
@@ -53,8 +53,10 @@ set f [open sweep.csv w]; puts $f "period_ns,wns_ns,whs_ns,wpws_ns,routing_error
 
 attempt 10.0
 set best 0
-foreach p {7.0 6.5 6.0 5.5 5.0 4.5 4.0 3.5 3.0} { if {[attempt $p]} { set best $p } }
-if {$best == 0} { error "7.0 ns did not pass: widen the search" }
-if {$best == 3.0} { error "3.0 ns passed: widen the search" }
-foreach step {-4 -3 -2 -1 1 2 3 4 6 7 8 9} { attempt [format "%.1f" [expr {$best - $step * 0.1}]] }
+set misses 0
+for {set tenths 65} {$misses < 2} {incr tenths -5} {
+    if {[attempt [expr {$tenths / 10.0}]]} { set best $tenths; set misses 0 } else { incr misses }
+}
+if {$best == 0} { error "6.5 ns did not pass: start the search at a slower clock" }
+foreach step {-1 1 2 3 4 6 7} { attempt [expr {($best - $step) / 10.0}] }
 puts "PPA DONE"

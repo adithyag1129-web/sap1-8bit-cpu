@@ -56,7 +56,7 @@ export function Ppa() {
           </tr>)}</tbody></table></div>
         <ul className="mt-4 space-y-1">{versions.filter((v) => v !== base).map((v) => { const list = worse(v, base); return (
           <li key={v.id}><span className="font-semibold">{v.title}:</span> {list.length ? `worse than the baseline in ${list.join(", ")}` : "not worse than the baseline in any of these"}.</li>); })}</ul>
-        <p className="mt-3 max-w-[75ch] text-quiet">Place and route varies from run to run, so treat clock differences of a few percent as noise. Every clock period below was tried, and the fastest one that met timing is shown above.</p>
+        <p className="mt-3 max-w-[75ch] text-quiet">Place and route varies from run to run, so treat clock differences of a few percent as noise. The fastest clock period that met timing is shown above; all the periods tried are listed below.</p>
 
         <h2 className="mt-10 text-lg font-semibold">Clock periods tried</h2>
         <div className="mt-2 border-t border-line">{versions.map((v) => (
