@@ -52,7 +52,8 @@ Restart if asked, open Ubuntu, then:
     pip install -e .[app,dev]
     python -m pytest
 
-This was tested on Ubuntu 24.04 with Verilator 5.020, but not inside WSL2 itself.
+Tested from a clean clone inside WSL2 on Ubuntu 26.04 with Verilator 5.032. The GitHub
+checks use Ubuntu 24.04. The interface was built with Node.js on Windows.
 Native Windows builds have not been tested.
 
 ## Web application
