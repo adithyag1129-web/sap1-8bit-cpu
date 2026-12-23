@@ -49,11 +49,28 @@ Restart if asked, open Ubuntu, then:
     cd sap1-8bit-cpu/studio
     python3 -m venv .venv
     source .venv/bin/activate
-    pip install -e .[dev]
+    pip install -e .[app,dev]
     python -m pytest
 
 This was tested on Ubuntu 24.04 with Verilator 5.020, but not inside WSL2 itself.
 Native Windows builds have not been tested.
+
+## Backend
+
+    python -m sap1studio serve
+
+This starts the API at http://localhost:8000. Interactive documentation for every
+endpoint is at http://localhost:8000/docs.
+
+| Group | Endpoints under `/api` |
+|---|---|
+| Toolchain | `assemble`, `disassemble`, `instructions`, `examples` |
+| Simulation | `sessions` (create, inspect, `step`, `run`, `reset`, `poke`, delete), `waveform`, `rtl/build` |
+| Live run | WebSocket `sessions/{id}/live`: run and pause at a chosen speed |
+| Saved work | `programs`, `runs` (kept in `studio/data/studio.db`) |
+
+It has no login, so it listens on this computer only. Do not expose it to a network.
+At most 8 simulations stay open; the least recently used one is closed first.
 
 ## Tests
 
