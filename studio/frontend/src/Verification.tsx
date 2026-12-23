@@ -5,7 +5,7 @@ import { hex } from "./explain";
 type Report = {
   started: string; commit: string; passed: boolean; seconds: number; formal_error: string | null;
   simulation: {
-    directed: number; random: number; seed: number; checks: Record<string, number>;
+    directed: number; random: number; stopped_early: boolean; seed: number; checks: Record<string, number>;
     failures: { image: number[]; instruction: number; address: number; what: string; expected: unknown; got: unknown }[];
     coverage: { name: string; covered: number; total: number; bins: Record<string, number> }[];
   };
@@ -61,7 +61,7 @@ export function Verification() {
         <div className="mt-6 grid gap-x-10 gap-y-8 lg:grid-cols-2">
           <section>
             <h2 className="text-lg font-semibold">Comparison with the model</h2>
-            <p className="mt-1 text-quiet">{sim.directed + sim.random} programs, {sim.random} of them random (seed {sim.seed}).</p>
+            <p className="mt-1 text-quiet">{sim.directed + sim.random} programs, {sim.random} of them random (seed {sim.seed}).{sim.stopped_early && " Stopped early after 20 failures."}</p>
             <table className="mt-3 w-full">
               <thead className="border-b border-line text-left text-quiet"><tr><th className="py-1 font-normal">Compared</th><th className="py-1 text-right font-normal">Checks</th></tr></thead>
               <tbody>{Object.entries(sim.checks).map(([name, n]) => <tr key={name} className="border-b border-line">

@@ -35,6 +35,13 @@ def test_a_wrong_model_is_reported(monkeypatch):
     assert (failure["what"], failure["expected"], failure["got"]) == ("A register", 2, 3)
 
 
+def test_stopping_early_is_reported(monkeypatch):
+    monkeypatch.setattr("sap1studio.verify.compare", lambda *_: {"what": "x"})
+    result = simulate(300, seed=1)
+    assert (result["directed"], result["random"], result["requested"]) == (5, 15, 300)
+    assert result["stopped_early"] and len(result["failures"]) == 20
+
+
 def test_assertions_stop_a_broken_cpu(monkeypatch, tmp_path):
     broken = tmp_path / "control_unit.sv"
     text = (simulator.ROOT / "control_unit.sv").read_text(encoding="utf-8")

@@ -120,12 +120,14 @@ def simulate(programs: int, seed: int, progress: Callable[[str], None] = lambda 
     images = [assemble(source).image for source in DIRECTED]
     images += [[rng.randrange(256) for _ in range(16)] for _ in range(programs)]
     failures: list[dict] = []
+    compared = 0
     sim = Simulator()
     try:
         for done, image in enumerate(images):
             if done % 50 == 0:
                 progress(f"Comparing programs with the model: {done} of {len(images)}")
             mismatch = compare(sim, image, 60, checks, coverage)
+            compared += 1
             if mismatch:
                 failures.append(mismatch)
                 sim.close()
@@ -134,7 +136,9 @@ def simulate(programs: int, seed: int, progress: Callable[[str], None] = lambda 
                 sim = Simulator()
     finally:
         sim.close()
-    return {"directed": len(DIRECTED), "random": programs, "seed": seed, "checks": dict(checks),
+    directed = min(compared, len(DIRECTED))
+    return {"directed": directed, "random": compared - directed, "requested": programs,
+            "stopped_early": compared < len(images), "seed": seed, "checks": dict(checks),
             "failures": failures, "coverage": coverage.report()}
 
 
