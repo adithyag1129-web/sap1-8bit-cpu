@@ -1,4 +1,4 @@
-"""Command line: python -m sap1studio asm|disasm ..."""
+"""Command line: python -m sap1studio asm|disasm|run ..."""
 from __future__ import annotations
 
 import argparse
@@ -6,7 +6,34 @@ import sys
 from pathlib import Path
 
 from .assembler import AssemblyFailed, assemble
-from .disassembler import disassemble, parse_mem
+from .disassembler import disassemble, disassemble_byte, parse_mem
+from .simulator import CpuState, Simulator, SimulatorError
+
+
+def _trace_line(s: CpuState) -> str:
+    return (f"{s.cycle:5} {s.state:6} pc={s.pc:X} mar={s.mar:X} ir={s.ir:02X} a={s.a:02X} "
+            f"b={s.b:02X} out={s.out:02X} c={s.carry:d} z={s.zero:d} "
+            f"bus={s.bus:02X}<-{s.bus_source:4} {' '.join(s.control)}").rstrip()
+
+
+def _run(args: argparse.Namespace, source: str) -> int:
+    image = parse_mem(source) if args.input.suffix == ".mem" else assemble(source).image
+    with Simulator(image, history=args.max_cycles + 1) as sim:
+        if args.vcd:
+            sim.start_waveform(args.vcd)
+        state = sim.run(args.max_cycles)
+        if args.vcd:
+            sim.stop_waveform()
+        if args.trace:
+            for past in sim.history:
+                if past.state == "EXEC1":
+                    print(f"      -- {disassemble_byte(past.ir).text}")
+                print(_trace_line(past))
+        shown = [str(s.bus) for s in sim.history if "out_load" in s.control]
+    print(f"OUT: {' '.join(shown) or '(nothing)'}")
+    print(f"{'halted' if state.halted else 'stopped at the cycle limit'} "
+          f"after {state.cycle} cycles")
+    return 0 if state.halted else 2
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -17,10 +44,17 @@ def main(argv: list[str] | None = None) -> int:
         command = commands.add_parser(name, help=text)
         command.add_argument("input", type=Path)
         command.add_argument("-o", "--output", type=Path, help="default: print to the screen")
+    run = commands.add_parser("run", help="run a .asm or .mem file on the Verilated RTL")
+    run.add_argument("input", type=Path)
+    run.add_argument("--max-cycles", type=int, default=10_000)
+    run.add_argument("--trace", action="store_true", help="print every clock cycle")
+    run.add_argument("--vcd", type=Path, help="write a waveform for GTKWave")
     args = parser.parse_args(argv)
 
     try:
         source = args.input.read_text(encoding="utf-8")
+        if args.command == "run":
+            return _run(args, source)
         if args.command == "asm":
             result = assemble(source).to_mem()
         else:
@@ -33,7 +67,7 @@ def main(argv: list[str] | None = None) -> int:
         for error in failure.errors:
             print(f"{args.input}:{error.line}: error: {error.message}", file=sys.stderr)
         return 1
-    except (OSError, ValueError) as failure:
+    except (OSError, ValueError, SimulatorError) as failure:
         print(f"error: {failure}", file=sys.stderr)
         return 1
     return 0
