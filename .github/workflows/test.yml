@@ -30,6 +30,28 @@ jobs:
           source .venv/bin/activate
           python -m sap1studio verify
 
+  variants:
+    name: Version ${{ matrix.variant }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [no_b, direct_fetch, combined]
+    defaults:
+      run:
+        working-directory: studio
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y verilator g++ make python3-venv cvc5
+      - run: |
+          python3 -m venv .venv
+          .venv/bin/pip install -e .[formal]
+      - name: Random programs, coverage, assertions and formal proofs
+        run: |
+          source .venv/bin/activate
+          python -m sap1studio verify --variant ${{ matrix.variant }}
+
   frontend:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

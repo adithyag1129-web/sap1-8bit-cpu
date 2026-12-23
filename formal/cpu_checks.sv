@@ -4,18 +4,27 @@
 // Each instruction is checked as a whole. The state before it is saved in FETCH1, the
 // instruction and operand are taken from the bus as they are read, and the result is
 // compared with the instruction set when the CPU returns to FETCH1 or halts.
-module cpu_checks (
+//
+// The two parameters describe the versions in rtl_variants. They change where a value is
+// read and how many cycles an instruction takes, never what the result must be.
+module cpu_checks #(
+  parameter bit NO_B         = 1'b0,   // ADD and SUB finish in EXEC2, straight from RAM
+  parameter bit DIRECT_FETCH = 1'b0    // FETCH1 reads the instruction; there is no FETCH2
+) (
   input logic       clk, rst,
   input logic [2:0] state,
   input logic [2:0] bus_sel,
   input logic [7:0] data,
   input logic [3:0] pc, mar,
+  input logic [3:0] ram_addr,          // the address RAM really gets
+  input logic [7:0] ram_q,
   input logic [7:0] ir, a, out,
   input logic       carry_flag, zero_flag, halted,
   input logic       mar_load, ir_load, pc_load, a_load, b_load, out_load, ram_we
 );
   localparam FETCH1 = 3'd0, FETCH2 = 3'd1, EXEC1 = 3'd2, EXEC2 = 3'd3,
-             HALT = 3'd5;
+             EXEC3 = 3'd4, HALT = 3'd5;
+  localparam logic [2:0] FETCH = DIRECT_FETCH ? FETCH1 : FETCH2;   // reads the instruction
 
   // Saved at the start of the instruction
   logic       started = 1'b0;
@@ -43,8 +52,9 @@ module cpu_checks (
       wrote <= 1'b0; cycles <= 3'd1;
     end else if (state != HALT) cycles <= cycles + 3'd1;
 
-    if (state == FETCH2) ins <= data;
+    if (state == FETCH) ins <= data;
     if (state == EXEC2 && bus_sel == 3'd2) operand <= data;
+    if (NO_B && state == EXEC2 && bus_sel == 3'd5) operand <= ram_q;   // the bus has the result
     if (ram_we) begin wrote <= 1'b1; wrote_addr <= mar; wrote_data <= data; end
   end
 
@@ -72,14 +82,16 @@ module cpu_checks (
   assign arithmetic = op == 4'h2 || op == 4'h3;
 
   logic [2:0] want_cycles;
-  assign want_cycles = arithmetic ? 3'd5 : (op == 4'h1 || op == 4'h4) ? 3'd4 : 3'd3;
+  assign want_cycles = (arithmetic ? (NO_B ? 3'd4 : 3'd5) : (op == 4'h1 || op == 4'h4) ? 3'd4 : 3'd3)
+                       - {2'b0, DIRECT_FETCH};
 
   logic finished;
   assign finished = started && (state == FETCH1 || (state == HALT && state1 != HALT));
 
   always_ff @(posedge clk) if (past && !rst) begin
     // Control
-    a_state_legal:   assert (state <= HALT);
+    a_state_legal:   assert (state <= HALT && !(DIRECT_FETCH && state == FETCH2)
+                             && !(NO_B && state == EXEC3));
     a_one_target:    assert ($countones({mar_load, ir_load, pc_load, a_load, b_load,
                                          out_load, ram_we}) <= 1);
     a_target_driven: assert (!(mar_load || ir_load || pc_load || a_load || b_load ||
@@ -90,8 +102,9 @@ module cpu_checks (
                                     !carry_flag && !zero_flag);
 
     // Reads use the right address
-    if (started && state == FETCH2) a_fetch_address: assert (mar == pc0);
-    if (started && state == EXEC2)  a_data_address:  assert (mar == n);
+    if (DIRECT_FETCH ? state == FETCH1 : started && state == FETCH2)
+      a_fetch_address: assert (ram_addr == (DIRECT_FETCH ? pc : pc0));
+    if (started && state == EXEC2)  a_data_address:  assert (mar == n && ram_addr == n);
     if (started && state == EXEC1)  a_ir:            assert (ir == ins);
 
     // The finished instruction did exactly what the instruction set says

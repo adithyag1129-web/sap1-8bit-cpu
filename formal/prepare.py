@@ -31,9 +31,24 @@ def _once(text: str, old: str, new: str) -> str:
     return text.replace(old, new)
 
 
-def prepare(folder: Path, sources: list[Path] | None = None, checks: bool = False) -> list[str]:
+def sources_of(variant: str = "baseline") -> list[Path]:
+    """The RTL of one version: files in its folder replace the baseline files."""
+    own = ROOT / "rtl_variants" / variant
+    if variant != "baseline" and not own.is_dir():
+        raise ValueError(f"no version called {variant}")
+    return [own / name if variant != "baseline" and (own / name).exists() else ROOT / name
+            for name in RTL]
+
+
+def bind_of(variant: str = "baseline") -> Path:
+    folder = "formal" if variant == "baseline" else f"rtl_variants/{variant}"
+    return ROOT / folder / "cpu_checks_bind.sv"
+
+
+def prepare(folder: Path, sources: list[Path] | None = None, checks: bool = False,
+            variant: str = "baseline") -> list[str]:
     folder.mkdir(parents=True, exist_ok=True)
-    sources = sources or [ROOT / name for name in RTL]
+    sources = sources or sources_of(variant)
     package = (ROOT / "sap1_pkg.sv").read_text(encoding="utf-8")
     for source in sources:
         text = source.read_text(encoding="utf-8")
@@ -53,7 +68,7 @@ def prepare(folder: Path, sources: list[Path] | None = None, checks: bool = Fals
         if checks and source.name == "cpu.sv":
             text = _once(text, ".zero_flag(zero_flag)\n  );",
                          ".zero_flag(zero_flag), .f_state(f_state)\n  );")
-            bind = (ROOT / "formal" / "cpu_checks_bind.sv").read_text(encoding="utf-8")
+            bind = bind_of(variant).read_text(encoding="utf-8")
             instance = _once(bind[bind.index("bind cpu ") + 9:], "u_control.state", "f_state")
             text = _once(text, "\nendmodule", "\n\n  " + instance + "endmodule")
             text = _once(text, "program_counter u_pc", "logic [2:0] f_state;\n  program_counter u_pc")

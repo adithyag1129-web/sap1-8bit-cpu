@@ -17,7 +17,8 @@ from . import testbenches
 from .assembler import assemble
 from .isa import BY_OPCODE
 from .reference_model import Model
-from .simulator import ROOT, STATES, CpuState, Simulator, SimulatorError
+from .simulator import ROOT, CpuState, Simulator, SimulatorError
+from .variants import VARIANTS
 
 # Situations random programs rarely reach
 DIRECTED = (
@@ -32,12 +33,12 @@ DIRECTED = (
 class Coverage:
     """Functional coverage, sampled from RTL signals."""
 
-    def __init__(self) -> None:
+    def __init__(self, variant: str = "baseline") -> None:
         names = {o: BY_OPCODE[o].name if o in BY_OPCODE else f"unused {o:X}" for o in range(16)}
         self._names = names
         self.groups: dict[str, dict[str, int]] = {
             "Opcodes run": dict.fromkeys(names.values(), 0),
-            "Control states": dict.fromkeys(STATES, 0),
+            "Control states": dict.fromkeys(VARIANTS[variant].states, 0),
             # SUB cannot give zero with a borrow, so that case is left out
             "ADD and SUB flags": dict.fromkeys(
                 [f"ADD carry {c} zero {z}" for c in (0, 1) for z in (0, 1)]
@@ -61,11 +62,11 @@ class Coverage:
             if name in ("JC", "JZ"):
                 taken = "pc_load" in s.control
                 self._hit("Conditional jumps", f"{name} {'taken' if taken else 'not taken'}")
-        if s.state == "EXEC3":
+        if s.bus_source == "ALU":                 # the cycle that finishes ADD or SUB
             self._hit("ADD and SUB flags", f"{name} carry {s.alu_carry:d} zero {s.alu_zero:d}")
         if "ram_we" in s.control:
             self._hit("RAM addresses written", f"address {s.mar}")
-        if s.state == "EXEC2" and s.bus_source == "RAM":
+        if s.state == "EXEC2" and s.bus_source in ("RAM", "ALU"):
             self._hit("RAM addresses read as data", f"address {s.mar}")
         if "pc_inc" in s.control and s.pc == 15:
             self._hit("Program counter", "wraps from 15 to 0")
@@ -76,10 +77,10 @@ class Coverage:
 
 
 def compare(sim: Simulator, image: list[int], limit: int, checks: Counter,
-            coverage: Coverage) -> dict | None:
+            coverage: Coverage, variant: str = "baseline") -> dict | None:
     """Run one program on both. Returns the first mismatch, or None."""
     sim.load(image)
-    model = Model(list(image))
+    model = Model(list(image), timing=VARIANTS[variant].cycles)
     for number in range(1, limit + 1):
         address, before = model.pc, sim.state.cycle
         cycles = model.step()
@@ -115,25 +116,26 @@ def compare(sim: Simulator, image: list[int], limit: int, checks: Counter,
     return None
 
 
-def simulate(programs: int, seed: int, progress: Callable[[str], None] = lambda _: None) -> dict:
-    rng, checks, coverage = random.Random(seed), Counter(), Coverage()
+def simulate(programs: int, seed: int, progress: Callable[[str], None] = lambda _: None,
+             variant: str = "baseline") -> dict:
+    rng, checks, coverage = random.Random(seed), Counter(), Coverage(variant)
     images = [assemble(source).image for source in DIRECTED]
     images += [[rng.randrange(256) for _ in range(16)] for _ in range(programs)]
     failures: list[dict] = []
     compared = 0
-    sim = Simulator()
+    sim = Simulator(variant=variant)
     try:
         for done, image in enumerate(images):
             if done % 50 == 0:
                 progress(f"Comparing programs with the model: {done} of {len(images)}")
-            mismatch = compare(sim, image, 60, checks, coverage)
+            mismatch = compare(sim, image, 60, checks, coverage, variant)
             compared += 1
             if mismatch:
                 failures.append(mismatch)
                 sim.close()
                 if len(failures) == 20:
                     break
-                sim = Simulator()
+                sim = Simulator(variant=variant)
     finally:
         sim.close()
     directed = min(compared, len(DIRECTED))
@@ -143,18 +145,20 @@ def simulate(programs: int, seed: int, progress: Callable[[str], None] = lambda 
 
 
 def verify(programs: int = 500, seed: int = 1, formal: bool = True, benches: bool = True,
-           progress: Callable[[str], None] = lambda _: None) -> dict:
+           progress: Callable[[str], None] = lambda _: None, variant: str = "baseline") -> dict:
     began = time.monotonic()
     report: dict = {"started": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                    "commit": _commit(), "simulation": simulate(programs, seed, progress),
+                    "commit": commit(), "variant": variant,
+                    "simulation": simulate(programs, seed, progress, variant),
                     "testbenches": [], "formal": [], "formal_error": None}
-    for name in testbenches.TESTS if benches else ():
+    for name in testbenches.TESTS if benches and variant == "baseline" else ():
         progress(f"Original testbench: {name}")
         passed, text = testbenches.run(name)
         report["testbenches"].append({"name": name, "passed": passed, "text": text})
     if formal:
         progress("Formal proofs")
-        done = subprocess.run([sys.executable, str(ROOT / "formal" / "run_formal.py"), "--json"],
+        done = subprocess.run([sys.executable, str(ROOT / "formal" / "run_formal.py"), "--json",
+                               "--variant", variant],
                               capture_output=True, text=True)
         try:
             report["formal"] = json.loads(done.stdout)
@@ -166,7 +170,7 @@ def verify(programs: int = 500, seed: int = 1, formal: bool = True, benches: boo
     return report
 
 
-def _commit() -> str:
+def commit() -> str:
     """The commit that was tested, marked if the RTL had uncommitted changes."""
     if shutil.which("git") is None:
         return "unknown"
@@ -178,7 +182,8 @@ def _commit() -> str:
 
 def summary(report: dict) -> str:
     sim = report["simulation"]
-    rows = [f"{sum(sim['checks'].values()):,} checks on {sim['directed'] + sim['random']} programs, "
+    rows = [f"version: {report['variant']}",
+            f"{sum(sim['checks'].values()):,} checks on {sim['directed'] + sim['random']} programs, "
             f"{len(sim['failures'])} failures"]
     rows += [f"  program {bytes(f['image']).hex()} instruction {f['instruction']}: {f['what']} "
              f"should be {f['expected']}, was {f['got']}" for f in sim["failures"]]
