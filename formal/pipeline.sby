@@ -1,0 +1,25 @@
+# Run with: python formal/run_formal.py --variant pipeline
+[tasks]
+prove    # some of the properties in pipeline_checks.sv, for programs of any length
+cover    # each hazard can really happen
+
+[options]
+prove: mode prove
+prove: depth 2
+cover: mode cover
+cover: depth 25
+
+[engines]
+smtbmc SOLVER       # run_formal.py fills this in
+
+[script]
+read -formal sap1_pkg.sv alu.sv instruction_memory.sv data_memory.sv cpu.sv pipeline_checks.sv
+prep -top cpu -flatten
+
+[files]
+sap1_pkg.sv
+alu.sv
+instruction_memory.sv
+data_memory.sv
+cpu.sv
+pipeline_checks.sv

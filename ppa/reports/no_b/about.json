@@ -1,0 +1,12 @@
+{
+  "version": "no_b",
+  "commit": "bce7db361d",
+  "tool": "Vivado v2020.2",
+  "part": "xc7z020clg484-1",
+  "mode": "out of context, routed; default synth, opt, place and route",
+  "date": "2026-12-23T11:56:17+00:00",
+  "source_sha256": "7ea0f3c20cea60c8d7fe0fca30a140310c0f795ab8db550099cc9f005132f97f",
+  "script_sha256": "685a7e7cf8d66c9961c81199b55a61091de49c3a69fee75118c46d1547bef31e",
+  "critical_warnings": 0,
+  "latches": 0
+}

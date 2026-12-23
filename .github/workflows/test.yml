@@ -1,0 +1,74 @@
+name: Tests
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: studio
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Verilator
+        run: sudo apt-get update && sudo apt-get install -y verilator g++ make python3-venv cvc5
+      - name: Install the Python package
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install -e .[app,dev,formal]
+      - name: Toolchain and simulator tests
+        run: |
+          source .venv/bin/activate   # the proof tools are in there; without them their tests are skipped
+          python -m pytest -rs
+      - name: Verification, original testbenches and formal proofs
+        run: |
+          source .venv/bin/activate
+          python -m sap1studio verify
+
+  variants:
+    name: Version ${{ matrix.variant }}
+    runs-on: ubuntu-24.04
+    # The slowest single proof of the pipeline took 442 s on a PC, and there are twelve runs
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [no_b, direct_fetch, combined, pipeline]
+    defaults:
+      run:
+        working-directory: studio
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y verilator g++ make python3-venv cvc5
+      - run: |
+          python3 -m venv .venv
+          .venv/bin/pip install -e .[formal]
+      - name: Random programs, coverage, assertions and formal proofs
+        run: |
+          source .venv/bin/activate
+          cvc5 --version | head -1; z3 --version
+          python -m sap1studio verify --variant ${{ matrix.variant }}
+
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: studio/frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: studio/frontend/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build

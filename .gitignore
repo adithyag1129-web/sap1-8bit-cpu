@@ -5,3 +5,17 @@ fpga_impl/
 *.log
 *.jou
 *.str
+
+# Python and simulator builds
+__pycache__/
+.pytest_cache/
+*.egg-info/
+.venv/
+studio/build/
+*.vcd
+studio/data/
+node_modules/
+studio/frontend/dist/
+
+# Vivado working files of ppa/run_ppa.py; the reports are kept
+ppa/build/
