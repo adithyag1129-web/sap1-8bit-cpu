@@ -122,7 +122,8 @@ def test_live_run_streams_every_cycle(api):
         while messages[-1]["running"]:
             messages.append(live.receive_json())
     assert [m["state"]["cycle"] for m in messages] == list(range(1, 10))
-    assert messages[-1]["reason"] == "halted" and messages[-1]["outputs"] == [3]
+    assert messages[-1]["reason"] == "halted" and [m["new_outputs"] for m in messages if m["new_outputs"]] == [[3]]
+    assert api.get(url).json()["outputs"] == [3]
     assert api.get("/api/runs").json()[0]["cycles"] == 9
 
 
