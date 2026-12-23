@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Bar, BarChart, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { call } from "./api";
-import { change, MEASURES, percent, worse, type Measure, type Version } from "./compare";
+import { change, MEASURES, overall, percent, worse, type Measure, type Version } from "./compare";
 
 export function MeasureChart({ measure, versions }: { measure: Measure; versions: Version[] }) {
   const rows = versions.map((v) => ({ title: v.title, value: measure.of(v) }));
@@ -52,10 +52,11 @@ export function Ppa() {
             <td className="py-2">{v.title}<span className="block text-[14px] text-quiet">{v.change}</span></td>
             {MEASURES.map((m) => { const c = change(m, v, base); return (
               <td key={m.key} className="py-2 pl-4 text-right font-mono">{m.of(v).toLocaleString()}
+                {m.key === "ns" && <span className="block whitespace-nowrap text-[14px] text-quiet">{v.fibonacci.cycles} × {v.fastest.period_ns} ns</span>}
                 {c !== null && <span className="block text-[14px] text-quiet">{percent(c)}</span>}</td>); })}
           </tr>)}</tbody></table></div>
         <ul className="mt-4 space-y-1">{versions.filter((v) => v !== base).map((v) => { const list = worse(v, base); return (
-          <li key={v.id}><span className="font-semibold">{v.title}:</span> {list.length ? `worse than the baseline in ${list.join(", ")}` : "not worse than the baseline in any of these"}.</li>); })}</ul>
+          <li key={v.id}><span className="font-semibold">{v.title}:</span> {overall(v, base)}. {list.length ? `Worse in: ${list.join(", ")}` : "Not worse in any of these"}.</li>); })}</ul>
         <p className="mt-3 max-w-[75ch] text-quiet">Place and route varies from run to run, so treat clock differences of a few percent as noise. The fastest clock period that met timing is shown above; all the periods tried are listed below.</p>
 
         <h2 className="mt-10 text-lg font-semibold">Clock periods tried</h2>

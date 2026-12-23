@@ -40,10 +40,11 @@ def _run(args: argparse.Namespace, source: str) -> int:
 
 
 def _ppa() -> int:
-    print(f"{'version':14} {'LUTs':>5} {'FFs':>4} {'max MHz':>8} {'cycles':>7} {'run ns':>8}")
+    print(f"{'version':14} {'LUTs':>5} {'FFs':>4} {'max MHz':>8} {'cycles':>7} {'x period':>9} {'= run time':>11}")
     for v in report():
         print(f"{v['id']:14} {v['same_clock']['luts']:5} {v['same_clock']['flip_flops']:4} "
-              f"{v['fastest']['mhz']:8} {v['fibonacci']['cycles']:7} {v['fibonacci']['ns']:8}")
+              f"{v['fastest']['mhz']:8} {v['fibonacci']['cycles']:7} "
+              f"{v['fastest']['period_ns']:6} ns {v['fibonacci']['ns']:8} ns")
     return 0
 
 
