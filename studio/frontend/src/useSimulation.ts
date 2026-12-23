@@ -22,11 +22,14 @@ export function useSimulation() {
   }, []);
   useEffect(() => disconnect, [disconnect]);
 
-  const attempt = async (work: () => Promise<void>) => {
+  /** Returns whether the work succeeded. */
+  const attempt = async (work: () => Promise<void>): Promise<boolean> => {
     setBusy(true);
     setError(null);
     setNote(null);
-    try { await work(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    try { await work(); return true; }
+    catch (e) { setError((e as Error).message); return false; }
+    finally { setBusy(false); }
   };
   const restart = (reply: Reply) => { setTrace(reply.states); setOutputs(reply.outputs); };
   const extend = (reply: Reply) => {       // the first state repeats the last one shown

@@ -14,7 +14,7 @@ export function History({ onOpen }: { onOpen: (name: string, source: string) => 
   return (
     <main className="mx-auto max-w-5xl p-6">
       <h1 className="text-2xl font-semibold">Run history</h1>
-      <p className="mt-1 text-quiet">Programs that ran to HLT on the simulated RTL.</p>
+      <p className="mt-1 text-quiet">Programs that ran to HLT on the simulated RTL. Runs with memory changed partway are not listed.</p>
       {error && <p role="alert" className="mt-4 text-fault">{error}</p>}
       {runs?.length === 0 && <p className="mt-8">No runs yet. Load a program in the workbench and run it to HLT.</p>}
       {!!runs?.length && <div className="mt-6 overflow-x-auto"><table className="w-full">

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import { call, download, type Assembled, type SavedProgram } from "./api";
 import { Datapath } from "./Datapath";
 import { Editor } from "./Editor";
@@ -11,7 +11,7 @@ const SPEEDS = [1, 2, 5, 10, 25, 100];
 export type Draft = { name: string; source: string };
 
 export function Workbench({ sim, draft, setDraft }: {
-  sim: Simulation; draft: Draft; setDraft: (d: Draft) => void;
+  sim: Simulation; draft: Draft; setDraft: Dispatch<SetStateAction<Draft>>;
 }) {
   const [result, setResult] = useState<Assembled | null>(null);
   const [loaded, setLoaded] = useState<Assembled & { source: string } | null>(null);
@@ -28,7 +28,7 @@ export function Workbench({ sim, draft, setDraft }: {
     call<Draft[]>("examples").then((list) => {
       setExamples(list);
       const first = list.find((e) => e.name === "fibonacci") ?? list[0];
-      if (first && !draft.source) setDraft(first);
+      if (first) setDraft((now) => (now.source || now.name ? now : first));
     }, fail);
     call<SavedProgram[]>("programs").then(setSaved, fail);
   }, []);
@@ -54,8 +54,8 @@ export function Workbench({ sim, draft, setDraft }: {
   const load = async () => {
     if (!result?.image) return;
     setMessage(null);
-    await sim.load(result.image, draft.name || "untitled");
-    setLoaded({ ...result, source: draft.source });
+    if (await sim.load(result.image, draft.name || "untitled"))
+      setLoaded({ ...result, source: draft.source });
   };
   const save = async () => {
     try {
