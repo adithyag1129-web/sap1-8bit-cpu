@@ -2,7 +2,7 @@
 
     sudo apt install cvc5
     pip install yowasp-yosys
-    python formal/run_formal.py
+    python formal/run_formal.py [--variant combined]
 """
 from __future__ import annotations
 
@@ -35,12 +35,12 @@ def command() -> list[str]:
     raise RuntimeError("SymbiYosys was not found. Install it with: pip install yowasp-yosys")
 
 
-def run(sources: list[Path] | None = None) -> list[dict]:
+def run(sources: list[Path] | None = None, variant: str = "baseline") -> list[dict]:
     sby = command()
     results = []
     with tempfile.TemporaryDirectory() as folder:
         work = Path(folder)
-        prepare(work, sources, checks=True)
+        prepare(work, sources, checks=True, variant=variant)
         shutil.copy(ROOT / "formal" / "cpu.sby", work)
         for task, meaning in TASKS.items():
             began = time.monotonic()
@@ -59,8 +59,10 @@ def run(sources: list[Path] | None = None) -> list[dict]:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--json", action="store_true")
-    results = run()
-    if parser.parse_args().json:
+    parser.add_argument("--variant", default="baseline", help="a folder in rtl_variants")
+    args = parser.parse_args()
+    results = run(variant=args.variant)
+    if args.json:
         print(json.dumps(results))
     else:
         for r in results:

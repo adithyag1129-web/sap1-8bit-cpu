@@ -1,4 +1,4 @@
-"""Command line: python -m sap1studio asm|disasm|run|serve|verify ..."""
+"""Command line: python -m sap1studio asm|disasm|run|serve|verify|ppa ..."""
 from __future__ import annotations
 
 import argparse
@@ -8,6 +8,8 @@ from pathlib import Path
 from .assembler import AssemblyFailed, assemble
 from .disassembler import disassemble, disassemble_byte, parse_mem
 from .simulator import CpuState, Simulator, SimulatorError, build
+from .ppa import ReportError, record_cycles, report
+from .variants import VARIANTS
 from .verify import summary, verify
 
 
@@ -35,6 +37,14 @@ def _run(args: argparse.Namespace, source: str) -> int:
     print(f"{'halted' if state.halted else 'stopped at the cycle limit'} "
           f"after {state.cycle} cycles")
     return 0 if state.halted else 2
+
+
+def _ppa() -> int:
+    print(f"{'version':14} {'LUTs':>5} {'FFs':>4} {'max MHz':>8} {'cycles':>7} {'run ns':>8}")
+    for v in report():
+        print(f"{v['id']:14} {v['same_clock']['luts']:5} {v['same_clock']['flip_flops']:4} "
+              f"{v['fastest']['mhz']:8} {v['fibonacci']['cycles']:7} {v['fibonacci']['ns']:8}")
+    return 0
 
 
 def _serve(port: int) -> int:
@@ -70,15 +80,24 @@ def main(argv: list[str] | None = None) -> int:
     check.add_argument("--programs", type=int, default=500, help="random programs to compare")
     check.add_argument("--seed", type=int, default=1)
     check.add_argument("--no-formal", action="store_true", help="skip the formal proofs")
+    check.add_argument("--variant", choices=VARIANTS, default="baseline",
+                       help="check a version from rtl_variants")
+    ppa = commands.add_parser("ppa", help="print the saved Vivado results")
+    ppa.add_argument("--record-cycles", action="store_true",
+                     help="first measure the Fibonacci cycles again in Verilator")
     args = parser.parse_args(argv)
 
     try:
         if args.command == "serve":
             return _serve(args.port)
         if args.command == "verify":
-            report = verify(args.programs, args.seed, not args.no_formal)
+            report = verify(args.programs, args.seed, not args.no_formal, variant=args.variant)
             print(summary(report))
             return 0 if report["passed"] else 1
+        if args.command == "ppa":
+            if args.record_cycles:
+                record_cycles()
+            return _ppa()
         source = args.input.read_text(encoding="utf-8")
         if args.command == "run":
             return _run(args, source)
@@ -94,7 +113,7 @@ def main(argv: list[str] | None = None) -> int:
         for error in failure.errors:
             print(f"{args.input}:{error.line}: error: {error.message}", file=sys.stderr)
         return 1
-    except (OSError, ValueError, SimulatorError) as failure:
+    except (OSError, ValueError, SimulatorError, ReportError) as failure:
         print(f"error: {failure}", file=sys.stderr)
         return 1
     return 0

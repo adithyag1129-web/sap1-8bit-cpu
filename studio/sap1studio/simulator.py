@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .isa import MEMORY_SIZE
+from .variants import VARIANTS
 
 ROOT = Path(__file__).resolve().parents[2]
 SIM = ROOT / "studio" / "sim"
@@ -67,10 +68,23 @@ class CpuState:
         return self.state == "FETCH1"
 
 
-def build(force: bool = False) -> Path:
+def files(variant: str = "baseline") -> tuple[list[Path], list[Path]]:
+    """RTL and checks of one version: files in its folder replace the baseline files."""
+    if variant not in VARIANTS:
+        raise SimulatorError(f"no version called {variant}")
+    if variant == "baseline":
+        return RTL, CHECKS
+    own = ROOT / "rtl_variants" / variant
+    return ([own / p.name if (own / p.name).exists() else p for p in RTL],
+            [CHECKS[0], own / CHECKS[1].name])
+
+
+def build(force: bool = False, variant: str = "baseline") -> Path:
     """Compile the RTL if it, or the harness, changed since the last build."""
-    binary = BUILD / ("Vcpu.exe" if os.name == "nt" else "Vcpu")
-    sources = [*RTL, *CHECKS, SIM / "harness.cpp", SIM / "public.vlt"]
+    rtl, checks = files(variant)
+    folder = BUILD if variant == "baseline" else BUILD.with_name(f"cpu_{variant}")
+    binary = folder / ("Vcpu.exe" if os.name == "nt" else "Vcpu")
+    sources = [*rtl, *checks, SIM / "harness.cpp", SIM / "public.vlt"]
     if not force and binary.exists():
         built = binary.stat().st_mtime
         if all(s.stat().st_mtime <= built for s in sources):
@@ -78,11 +92,12 @@ def build(force: bool = False) -> Path:
     verilator = shutil.which("verilator")
     if verilator is None:
         raise SimulatorError("Verilator was not found. See studio/README.md.")
-    BUILD.mkdir(parents=True, exist_ok=True)
+    folder.mkdir(parents=True, exist_ok=True)
+    options = ["-CFLAGS", "-DSAP1_NO_B"] if VARIANTS[variant].no_b else []
     result = subprocess.run(
         [verilator, "--cc", "--exe", "--build", "--trace", "--assert", "-Wall", "-O3",
-         "--Mdir", str(BUILD), "--top-module", "cpu", "-GINIT_FILE=\"\"",
-         str(SIM / "public.vlt"), *map(str, [*RTL, *CHECKS]), str(SIM / "harness.cpp")],
+         "--Mdir", str(folder), "--top-module", "cpu", "-GINIT_FILE=\"\"",
+         str(SIM / "public.vlt"), *map(str, [*rtl, *checks]), str(SIM / "harness.cpp"), *options],
         capture_output=True, text=True, cwd=ROOT)
     if result.returncode:
         raise SimulatorError(f"Verilator build failed:\n{result.stderr or result.stdout}")
@@ -94,11 +109,11 @@ class Simulator:
     """One CPU. Use it as a context manager so its process always ends."""
 
     def __init__(self, image: list[int] | None = None, history: int = 10_000,
-                 timeout: float = 30.0):
+                 timeout: float = 30.0, variant: str = "baseline"):
         self._timeout = timeout
         self._errors = tempfile.TemporaryFile()
         self._process = subprocess.Popen(
-            [str(build())], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            [str(build(variant=variant))], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
             stderr=self._errors, text=True, encoding="utf-8")
         self.history: deque[CpuState] = deque(maxlen=history)
         try:

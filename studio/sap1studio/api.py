@@ -28,6 +28,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .assembler import AssemblyFailed, assemble
 from .disassembler import disassemble, disassemble_byte, parse_mem
 from .isa import INSTRUCTIONS
+from .ppa import ReportError, report
 from .simulator import CpuState, Simulator, SimulatorError, build
 from .verify import verify
 
@@ -441,6 +442,15 @@ def create_app(database: Path | str | None = None) -> FastAPI:
         """Start a run in the background."""
         app.state.verification.start(body)
         return app.state.verification.status()
+
+    # ---- Saved Vivado reports ----
+    @app.get("/api/ppa", tags=["ppa"])
+    def ppa() -> list[dict]:
+        """Size and speed of each version, read from the reports in ppa/reports."""
+        try:
+            return report()
+        except ReportError as failure:
+            raise HTTPException(500, f"A saved report cannot be read. {failure}") from failure
 
     if FRONTEND.is_dir():
         app.mount("/", StaticFiles(directory=FRONTEND, html=True), name="frontend")

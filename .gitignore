@@ -16,3 +16,6 @@ studio/build/
 studio/data/
 node_modules/
 studio/frontend/dist/
+
+# Vivado working files of ppa/run_ppa.py; the reports are kept
+ppa/build/

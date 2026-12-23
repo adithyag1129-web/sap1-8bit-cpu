@@ -103,7 +103,11 @@ public:
         field("pc_inc", r.cpu__DOT__pc_inc);
         field("pc_load", r.cpu__DOT__pc_load);
         field("a_load", r.cpu__DOT__a_load);
+#ifdef SAP1_NO_B                  // rtl_variants without a B register
+        field("b_load", 0);
+#else
         field("b_load", r.cpu__DOT__b_load);
+#endif
         field("out_load", r.cpu__DOT__out_load);
         field("ram_we", r.cpu__DOT__ram_we);
         field("sub", r.cpu__DOT__sub);
