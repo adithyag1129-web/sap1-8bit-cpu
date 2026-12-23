@@ -3,7 +3,7 @@ import { change, MEASURES, percent, worse, type Version } from "./compare";
 
 const version = (id: string, luts: number, mhz: number) => ({
   id, title: id, change: "", same_clock: { luts, flip_flops: 48 }, fastest: { mhz },
-  fibonacci: { cycles: 100, ns: 100000 / mhz },
+  fibonacci: { cycles: 100, cpi: 4, ns: 100000 / mhz },
 }) as unknown as Version;
 const base = version("baseline", 50, 200);
 const luts = MEASURES[0]!, mhz = MEASURES[2]!;

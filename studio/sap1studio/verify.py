@@ -13,7 +13,7 @@ from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import testbenches
+from . import pipeline, testbenches
 from .assembler import assemble
 from .isa import BY_OPCODE
 from .reference_model import Model
@@ -149,10 +149,13 @@ def verify(programs: int = 500, seed: int = 1, formal: bool = True, benches: boo
     began = time.monotonic()
     report: dict = {"started": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                     "commit": commit(), "variant": variant,
-                    "simulation": simulate(programs, seed, progress, variant),
+                    "simulation": (pipeline.simulate(programs, seed, progress)
+                                   if variant == pipeline.NAME
+                                   else simulate(programs, seed, progress, variant)),
                     "testbenches": [], "formal": [], "formal_error": None}
-    for name in testbenches.TESTS if benches and variant == "baseline" else ():
-        progress(f"Original testbench: {name}")
+    names = {"baseline": testbenches.TESTS, pipeline.NAME: (pipeline.NAME,)}.get(variant, ())
+    for name in names if benches else ():
+        progress(f"Testbench: {name}")
         passed, text = testbenches.run(name)
         report["testbenches"].append({"name": name, "passed": passed, "text": text})
     if formal:
@@ -185,6 +188,9 @@ def summary(report: dict) -> str:
     rows = [f"version: {report['variant']}",
             f"{sum(sim['checks'].values()):,} checks on {sim['directed'] + sim['random']} programs, "
             f"{len(sim['failures'])} failures"]
+    if "excluded" in sim:
+        rows.append(f"{sim['excluded']} more programs were left out: they run bytes they stored, "
+                    "which needs one shared memory")
     rows += [f"  program {bytes(f['image']).hex()} instruction {f['instruction']}: {f['what']} "
              f"should be {f['expected']}, was {f['got']}" for f in sim["failures"]]
     rows += [f"coverage {g['covered']:3}/{g['total']:<3} {g['name']}" for g in sim["coverage"]]

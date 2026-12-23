@@ -7,10 +7,14 @@ import json
 import re
 from pathlib import Path
 
+from . import pipeline
 from .simulator import ROOT
 from .variants import VARIANTS
 
 REPORTS = ROOT / "ppa" / "reports"
+# id: (title, what changed, number of 16 x 8 memories)
+VERSIONS = {**{name: (v.title, v.change, 1) for name, v in VARIANTS.items()},
+            pipeline.NAME: (pipeline.TITLE, pipeline.CHANGE, 2)}
 
 
 class ReportError(Exception):
@@ -66,33 +70,46 @@ def load(folder: Path) -> dict:
     return {
         "about": about, "same_clock": same_clock, "fastest": fastest,
         "sweep": sorted(sweep, key=lambda s: -s["period_ns"]),
-        "fibonacci": {**cycles, "ns": round(cycles["cycles"] * fastest["period_ns"], 1)},
+        "fibonacci": {**cycles, "ns": round(cycles["cycles"] * fastest["period_ns"], 1),
+                      "cpi": round(cycles["cycles"] / cycles["instructions"], 2)},
     }
 
 
 def report(folder: Path = REPORTS) -> list[dict]:
     """All versions that have reports, baseline first."""
-    return [{"id": name, "title": VARIANTS[name].title, "change": VARIANTS[name].change,
-             **load(folder / name)} for name in VARIANTS if (folder / name).is_dir()]
+    return [{"id": name, "title": title, "change": change, "memories": memories,
+             **load(folder / name)}
+            for name, (title, change, memories) in VERSIONS.items() if (folder / name).is_dir()]
+
+
+def measure(name: str, image: list[int]) -> tuple[int, int, list[int]]:
+    """Clock cycles, instructions and OUT values of a program that halts, from the RTL."""
+    from .simulator import Simulator
+    if name == pipeline.NAME:
+        result = pipeline.run([image], limit=10_000)[0]
+        if not result.get("halted"):
+            raise ReportError(f"{name}: the program did not halt")
+        retired = result["retired"]
+        return result["cycles"], len(retired), [i["out"] for i in retired if i["ir"] >> 4 == 0xE]
+    with Simulator(image, variant=name) as sim:
+        state = sim.run()
+        if not state.halted:
+            raise ReportError(f"{name}: the program did not halt")
+        return (state.cycle, sum(s.at_instruction_start for s in sim.history),
+                [s.bus for s in sim.history if "out_load" in s.control])
 
 
 def record_cycles(folder: Path = REPORTS) -> None:
     """Measure the Fibonacci program on each version's RTL in Verilator and save it."""
     from .assembler import assemble
-    from .simulator import Simulator
     from .verify import commit
     source = (ROOT / "studio" / "programs" / "fibonacci.asm").read_text(encoding="utf-8")
-    for name in VARIANTS:
+    for name in VERSIONS:
         if not (folder / name).is_dir():
             continue
-        with Simulator(assemble(source).image, variant=name) as sim:
-            state = sim.run()
-            instructions = sum(s.at_instruction_start for s in sim.history)
-            outputs = [s.bus for s in sim.history if "out_load" in s.control]
-        if not state.halted:
-            raise ReportError(f"{name}: the Fibonacci program did not halt")
+        cycles, instructions, outputs = measure(name, assemble(source).image)
         (folder / name / "fibonacci.json").write_text(json.dumps({
-            "tool": "Verilator", "commit": commit(), "cycles": state.cycle,
+            "tool": "Verilator", "commit": commit(), "cycles": cycles,
             "instructions": instructions, "outputs": outputs}, indent=2) + "\n",
             encoding="utf-8", newline="\n")
-        print(f"{name}: {state.cycle} cycles, {instructions} instructions")
+        print(f"{name}: {cycles} cycles, {instructions} instructions")

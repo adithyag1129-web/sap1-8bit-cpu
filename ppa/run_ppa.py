@@ -24,7 +24,7 @@ sys.path[:0] = [str(ROOT / "studio"), str(ROOT / "formal")]
 from prepare import sources_of                                        # noqa: E402
 
 VIVADO = os.environ.get("VIVADO", r"C:\Xilinx\Vivado\2020.2\bin\vivado.bat")
-VERSIONS = ("baseline", "no_b", "direct_fetch", "combined")
+VERSIONS = ("baseline", "no_b", "direct_fetch", "combined", "pipeline")
 REPORTS = ROOT / "ppa" / "reports"
 
 

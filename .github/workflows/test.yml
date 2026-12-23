@@ -33,11 +33,11 @@ jobs:
   variants:
     name: Version ${{ matrix.variant }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        variant: [no_b, direct_fetch, combined]
+        variant: [no_b, direct_fetch, combined, pipeline]
     defaults:
       run:
         working-directory: studio

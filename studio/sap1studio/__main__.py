@@ -7,6 +7,7 @@ from pathlib import Path
 
 from .assembler import AssemblyFailed, assemble
 from .disassembler import disassemble, disassemble_byte, parse_mem
+from . import pipeline
 from .simulator import CpuState, Simulator, SimulatorError, build
 from .ppa import ReportError, record_cycles, report
 from .variants import VARIANTS
@@ -40,10 +41,11 @@ def _run(args: argparse.Namespace, source: str) -> int:
 
 
 def _ppa() -> int:
-    print(f"{'version':14} {'LUTs':>5} {'FFs':>4} {'max MHz':>8} {'cycles':>7} {'run ns':>8}")
+    print(f"{'version':14} {'LUTs':>5} {'FFs':>4} {'max MHz':>8} {'cycles':>7} {'CPI':>5} {'run ns':>8}")
     for v in report():
         print(f"{v['id']:14} {v['same_clock']['luts']:5} {v['same_clock']['flip_flops']:4} "
-              f"{v['fastest']['mhz']:8} {v['fibonacci']['cycles']:7} {v['fibonacci']['ns']:8}")
+              f"{v['fastest']['mhz']:8} {v['fibonacci']['cycles']:7} "
+              f"{v['fibonacci']['cpi']:5} {v['fibonacci']['ns']:8}")
     return 0
 
 
@@ -80,7 +82,7 @@ def main(argv: list[str] | None = None) -> int:
     check.add_argument("--programs", type=int, default=500, help="random programs to compare")
     check.add_argument("--seed", type=int, default=1)
     check.add_argument("--no-formal", action="store_true", help="skip the formal proofs")
-    check.add_argument("--variant", choices=VARIANTS, default="baseline",
+    check.add_argument("--variant", choices=[*VARIANTS, pipeline.NAME], default="baseline",
                        help="check a version from rtl_variants")
     ppa = commands.add_parser("ppa", help="print the saved Vivado results")
     ppa.add_argument("--record-cycles", action="store_true",

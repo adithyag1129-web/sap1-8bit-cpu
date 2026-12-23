@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 
+from . import pipeline
 from .simulator import ROOT, RTL, SIM
 
 TESTS = ("alu", "register", "program_counter", "ram", "bus", "control_unit", "cpu", "fpga_top")
@@ -16,7 +17,10 @@ TESTS = ("alu", "register", "program_counter", "ram", "bus", "control_unit", "cp
 def run(name: str) -> tuple[bool, str]:
     folder = ROOT / "studio" / "build" / f"tb_{name}"
     folder.mkdir(parents=True, exist_ok=True)
-    extra = []
+    extra, rtl, bench = [], RTL, ROOT / f"tb_{name}.sv"
+    if name == pipeline.NAME:
+        rtl, bench = [*pipeline.RTL, *pipeline.CHECKS], pipeline.FOLDER / "tb_pipeline.sv"
+        extra = ["--assert"]
     if name == "fpga_top":
         # Verilator 5.020 has no 64-bit $urandom_range. The testbench only asks for
         # values below 200, so the 32-bit function gives correct results.
@@ -25,7 +29,7 @@ def run(name: str) -> tuple[bool, str]:
     build = subprocess.run(
         ["verilator", "--binary", "--timing", "-Wno-fatal", "-Wno-lint", "-Wno-style",
          "--Mdir", str(folder), "--top-module", f"tb_{name}",
-         *map(str, [*RTL, *extra, ROOT / f"tb_{name}.sv"])],
+         *map(str, [*rtl, *extra, bench])],
         capture_output=True, text=True, cwd=ROOT)
     if build.returncode:
         return False, "build failed:\n" + build.stderr
@@ -41,7 +45,7 @@ def run(name: str) -> tuple[bool, str]:
 
 def main() -> int:
     names = sys.argv[1:] or TESTS
-    unknown = set(names) - set(TESTS)
+    unknown = set(names) - {*TESTS, pipeline.NAME}
     if unknown:
         print(f"unknown testbench: {', '.join(sorted(unknown))}")
         return 2
