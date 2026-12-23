@@ -18,15 +18,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install Verilator
-        run: sudo apt-get update && sudo apt-get install -y verilator g++ make python3-venv
+        run: sudo apt-get update && sudo apt-get install -y verilator g++ make python3-venv cvc5
       - name: Install the Python package
         run: |
           python3 -m venv .venv
-          .venv/bin/pip install -e .[app,dev]
+          .venv/bin/pip install -e .[app,dev,formal]
       - name: Toolchain and simulator tests
         run: .venv/bin/python -m pytest
-      - name: Original SystemVerilog testbenches
-        run: .venv/bin/python rtl_regression.py
+      - name: Verification, original testbenches and formal proofs
+        run: |
+          source .venv/bin/activate
+          python -m sap1studio verify
 
   frontend:
     runs-on: ubuntu-24.04

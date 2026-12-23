@@ -1,0 +1,32 @@
+# Run with: python formal/run_formal.py
+[tasks]
+prove    # every instruction matches the instruction set, for programs of any length
+memory   # RAM returns the last value written, for any length of time
+cover    # each kind of instruction can really finish
+
+[options]
+prove: mode prove
+prove: depth 8
+memory: mode prove
+memory: depth 2
+cover: mode cover
+cover: depth 30
+
+[engines]
+smtbmc cvc5
+
+[script]
+read -formal sap1_pkg.sv alu.sv register.sv program_counter.sv ram.sv bus.sv control_unit.sv cpu.sv cpu_checks.sv
+~memory: prep -top cpu -flatten
+memory: prep -top ram
+
+[files]
+sap1_pkg.sv
+alu.sv
+register.sv
+program_counter.sv
+ram.sv
+bus.sv
+control_unit.sv
+cpu.sv
+cpu_checks.sv

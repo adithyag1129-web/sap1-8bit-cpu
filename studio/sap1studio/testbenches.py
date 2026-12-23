@@ -1,14 +1,14 @@
 """Runs the original SystemVerilog testbenches in Verilator, without Vivado.
 
-    python rtl_regression.py            all of them
-    python rtl_regression.py alu cpu    only these
+    python -m sap1studio.testbenches            all of them
+    python -m sap1studio.testbenches alu cpu    only these
 """
 import re
 import shutil
 import subprocess
 import sys
 
-from sap1studio.simulator import ROOT, RTL, SIM
+from .simulator import ROOT, RTL, SIM
 
 TESTS = ("alu", "register", "program_counter", "ram", "bus", "control_unit", "cpu", "fpga_top")
 
@@ -46,7 +46,7 @@ def main() -> int:
         print(f"unknown testbench: {', '.join(sorted(unknown))}")
         return 2
     if shutil.which("verilator") is None:
-        print("Verilator was not found. See README.md.")
+        print("Verilator was not found. See studio/README.md.")
         return 2
     failures = 0
     for name in names:

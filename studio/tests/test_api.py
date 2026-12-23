@@ -1,4 +1,5 @@
 import shutil
+import time
 from pathlib import Path
 
 import pytest
@@ -162,3 +163,17 @@ def test_other_hosts_and_origins_are_refused(api):
     with pytest.raises(Exception):
         with api.websocket_connect(f"{url}/live", headers={"origin": "http://evil.example"}):
             pass
+
+
+def test_verification_runs_in_the_background(api):
+    assert api.get("/api/verification").json()["report"] is None
+    body = {"programs": 5, "formal": False}
+    assert api.post("/api/verification", json=body).status_code == 202
+    assert api.post("/api/verification", json=body).status_code == 409
+    for _ in range(600):
+        status = api.get("/api/verification").json()
+        if not status["running"]:
+            break
+        time.sleep(0.5)
+    assert status["error"] is None and status["report"]["passed"]
+    assert len(status["report"]["testbenches"]) == 8

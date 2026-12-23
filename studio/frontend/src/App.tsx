@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { History } from "./History";
+import { Verification } from "./Verification";
 import { useSimulation } from "./useSimulation";
 import { Workbench, type Draft } from "./Workbench";
 
-const TABS = ["Workbench", "Run history"] as const;
+const TABS = ["Workbench", "Verification", "Run history"] as const;
 
 export function App() {
   const [tab, setTab] = useState<(typeof TABS)[number]>("Workbench");
@@ -22,6 +23,7 @@ export function App() {
       </header>
       {/* Kept mounted, so changing tabs does not lose the loaded program */}
       <div hidden={tab !== "Workbench"}><Workbench sim={sim} draft={draft} setDraft={setDraft} /></div>
+      {tab === "Verification" && <Verification />}
       {tab === "Run history" && <History onOpen={(name, source) => { setDraft({ name, source }); setTab("Workbench"); }} />}
     </>
   );

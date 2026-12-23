@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -22,6 +23,8 @@ BUILD = ROOT / "studio" / "build" / "cpu"
 RTL = [ROOT / name for name in (
     "sap1_pkg.sv", "alu.sv", "register.sv", "program_counter.sv", "ram.sv",
     "bus.sv", "control_unit.sv", "cpu.sv")]
+
+CHECKS = [ROOT / "formal" / "cpu_checks.sv", ROOT / "formal" / "cpu_checks_bind.sv"]
 
 STATES = ("FETCH1", "FETCH2", "EXEC1", "EXEC2", "EXEC3", "HALT")
 BUS_SOURCES = ("NONE", "PC", "RAM", "IR", "A", "ALU")
@@ -67,7 +70,7 @@ class CpuState:
 def build(force: bool = False) -> Path:
     """Compile the RTL if it, or the harness, changed since the last build."""
     binary = BUILD / ("Vcpu.exe" if os.name == "nt" else "Vcpu")
-    sources = [*RTL, SIM / "harness.cpp", SIM / "public.vlt"]
+    sources = [*RTL, *CHECKS, SIM / "harness.cpp", SIM / "public.vlt"]
     if not force and binary.exists():
         built = binary.stat().st_mtime
         if all(s.stat().st_mtime <= built for s in sources):
@@ -77,9 +80,9 @@ def build(force: bool = False) -> Path:
         raise SimulatorError("Verilator was not found. See studio/README.md.")
     BUILD.mkdir(parents=True, exist_ok=True)
     result = subprocess.run(
-        [verilator, "--cc", "--exe", "--build", "--trace", "-Wall", "-O3",
+        [verilator, "--cc", "--exe", "--build", "--trace", "--assert", "-Wall", "-O3",
          "--Mdir", str(BUILD), "--top-module", "cpu", "-GINIT_FILE=\"\"",
-         str(SIM / "public.vlt"), *map(str, RTL), str(SIM / "harness.cpp")],
+         str(SIM / "public.vlt"), *map(str, [*RTL, *CHECKS]), str(SIM / "harness.cpp")],
         capture_output=True, text=True, cwd=ROOT)
     if result.returncode:
         raise SimulatorError(f"Verilator build failed:\n{result.stderr or result.stdout}")
@@ -177,8 +180,18 @@ class Simulator:
         finally:
             timer.cancel()
         if not line:
-            raise SimulatorError("the simulator stopped unexpectedly")
-        reply = json.loads(line)
+            self._process.wait()
+            self._errors.seek(0)
+            detail = self._errors.read().decode(errors="replace").strip()
+            raise SimulatorError("the simulator stopped unexpectedly"
+                                 + (f": {detail[-500:]}" if detail else ""))
+        try:
+            reply = json.loads(line)
+        except json.JSONDecodeError as failure:      # Verilator printed over the reply
+            self.close()
+            found = re.search(r"%Error:.*", line)
+            raise SimulatorError(f"the simulator stopped: {found[0] if found else line[:300]}"
+                                 ) from failure
         if "error" in reply:
             raise SimulatorError(reply["error"])
         return reply

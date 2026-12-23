@@ -88,20 +88,36 @@ endpoint is at http://localhost:8000/docs.
 | Toolchain | `assemble`, `disassemble`, `instructions`, `examples` |
 | Simulation | `sessions` (create, inspect, `step`, `run`, `reset`, `poke`, delete), `waveform`, `rtl/build` |
 | Live run | WebSocket `sessions/{id}/live`: run and pause at a chosen speed |
+| Verification | `verification`: start a run, read progress and the last report |
 | Saved work | `programs`, `runs` (kept in `studio/data/studio.db`) |
 
 It has no login, so it listens on this computer only. Do not expose it to a network.
 At most 8 simulations stay open; the least recently used one is closed first.
 
-## Tests
+## Verification
 
-    python -m pytest             # toolchain and simulator
-    python rtl_regression.py     # the original testbenches, without Vivado
+    python -m sap1studio verify
 
-The simulator tests compare 500 random programs with a separate model in
-`tests/reference_model.py`, including cycle counts. They are skipped if Verilator is
-missing. `rtl_regression.py` uses a simple stand-in for the Xilinx clock buffer, so it
-does not replace the Vivado run of `tb_fpga_top`. Test counts can differ slightly from
-Vivado because the random numbers differ.
+This also runs from the Verification tab. It needs `sudo apt install cvc5` and
+`pip install -e .[formal]` for the proofs; add `--no-formal` to skip them.
 
-GitHub runs both commands automatically on every pull request.
+| Part | What it shows |
+|---|---|
+| Programs | Directed and random programs match a separate reference model after every instruction: registers, flags, memory, ALU and cycle count |
+| Coverage | Which opcodes, flag results, jumps, states and addresses those programs reached |
+| Assertions | `formal/cpu_checks.sv` watches the CPU in every simulation |
+| Testbenches | The original SystemVerilog testbenches, in Verilator |
+| Formal proofs | SymbiYosys proves that every instruction does exactly what the instruction set says, for any program of any length, and that RAM returns the last value written |
+
+What the proofs assume: the CPU gets a reset at power-up, and the RTL behaves as Yosys
+reads it. Yosys cannot read two constructs in the RTL, so `formal/prepare.py` proves
+temporary copies with small documented changes. The proofs cover the logic, not timing.
+
+`tb_fpga_top` uses a stand-in for the Xilinx clock buffer, so it does not replace the
+Vivado run. Test counts can differ slightly from Vivado because the random numbers differ.
+
+## Tests of the tools
+
+    python -m pytest
+
+GitHub runs all of this on every pull request.

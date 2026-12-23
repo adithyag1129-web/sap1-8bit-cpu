@@ -6,6 +6,7 @@ requests addressed to localhost.
 from __future__ import annotations
 
 import asyncio
+import json
 import tempfile
 import threading
 import time
@@ -28,6 +29,7 @@ from .assembler import AssemblyFailed, assemble
 from .disassembler import disassemble, disassemble_byte, parse_mem
 from .isa import INSTRUCTIONS
 from .simulator import CpuState, Simulator, SimulatorError, build
+from .verify import verify
 
 MAX_SESSIONS = 8
 MAX_RUN = 10_000            # cycles per request; the history must hold all of them
@@ -87,6 +89,42 @@ class LiveCommand(Body):
     action: Literal["run", "pause"]
     breakpoints: set[Address] = set()
     cycles_per_second: float = Field(5, ge=0.5, le=200)
+
+
+class VerificationRequest(Body):
+    programs: int = Field(500, ge=1, le=5_000)
+    seed: int = Field(1, ge=0, le=2**31)
+    formal: bool = True
+
+
+class Verification:
+    """Runs one verification at a time in the background and keeps the last report."""
+
+    def __init__(self, path: Path):
+        self._path, self._lock = path, threading.Lock()
+        self.running, self.step, self.error = False, "", None
+
+    def start(self, body: VerificationRequest) -> None:
+        with self._lock:
+            if self.running:
+                raise HTTPException(409, "A verification run is already in progress.")
+            self.running, self.step, self.error = True, "Starting", None
+        threading.Thread(target=self._work, args=(body,), daemon=True).start()
+
+    def _work(self, body: VerificationRequest) -> None:
+        def progress(step: str) -> None:
+            self.step = step
+        try:
+            report = verify(body.programs, body.seed, body.formal, progress=progress)
+            self._path.write_text(json.dumps(report), encoding="utf-8")
+        except Exception as failure:         # shown to the user; the thread has no caller
+            self.error = str(failure)
+        finally:
+            self.running = False
+
+    def status(self) -> dict:
+        report = json.loads(self._path.read_text(encoding="utf-8")) if self._path.exists() else None
+        return {"running": self.running, "step": self.step, "error": self.error, "report": report}
 
 
 class Session:
@@ -158,6 +196,7 @@ def create_app(database: Path | str | None = None) -> FastAPI:
     async def lifespan(app: FastAPI):
         app.state.store = Store(database)
         app.state.sessions = Sessions()
+        app.state.verification = Verification(app.state.store.path.parent / "verification.json")
         yield
         app.state.sessions.close()
         app.state.store.close()
@@ -390,6 +429,18 @@ def create_app(database: Path | str | None = None) -> FastAPI:
     def runs() -> list[dict]:
         """The latest programs that ran to HLT."""
         return app.state.store.runs()
+
+    # ---- Verification ----
+    @app.get("/api/verification", tags=["verification"])
+    def verification() -> dict:
+        """The last report, and whether a run is in progress."""
+        return app.state.verification.status()
+
+    @app.post("/api/verification", status_code=202, tags=["verification"])
+    def start_verification(body: VerificationRequest) -> dict:
+        """Start a run in the background."""
+        app.state.verification.start(body)
+        return app.state.verification.status()
 
     if FRONTEND.is_dir():
         app.mount("/", StaticFiles(directory=FRONTEND, html=True), name="frontend")
