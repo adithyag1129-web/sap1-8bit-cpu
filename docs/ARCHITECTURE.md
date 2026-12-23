@@ -1,7 +1,9 @@
 # Computer Architecture Studio: assessment and plan
 
-Phase 1 of turning the SAP-1 CPU into an interactive architecture platform.
-Written after reading every RTL file, testbench and script in the repository.
+The plan for turning the SAP-1 CPU into an interactive architecture platform, written in
+phase 1 after reading every RTL file, testbench and script in the repository. Sections 1
+to 8 describe the starting point and the plan. [Section 9](#9-how-it-turned-out) says
+what was built and what is still open.
 
 ## 1. Current architecture
 
@@ -144,3 +146,31 @@ Branches: `feature/*` -> `develop` -> `main`. Merges need the owner's approval.
 - **Yosys is not Vivado.** Yosys gives LUT estimates for 7-series parts but no
   post-route timing. The two must never be mixed in one table.
 - **Power.** There is no board and no switching data, so power will not be reported.
+
+## 9. How it turned out
+
+All ten phases are built.
+
+| Limitation in section 3 | Now |
+|---|---|
+| Internal signals cannot be seen | A Verilator configuration file makes them readable; the RTL is unchanged |
+| Programs are written as hex by hand | Assembler, disassembler and an editor |
+| No assertions, coverage or formal proofs | All three, for the baseline, the three optimized versions and the pipeline |
+| The model and the RTL could share a mistake | A second model, and proofs written from the instruction set |
+| Vivado reports are not in the repository | Stored as text in `ppa/reports`, each with its commit and tool version |
+| Never run on a physical board | **Still true: not tested on a real board** |
+
+What went differently from the plan:
+
+- **Yosys estimates are not used.** Vivado was available, so every size and speed number
+  comes from its reports. Yosys only does the formal proofs.
+- **The pipeline reads data memory in ID, not in MEM.** `ADD n` needs `RAM[n]` before the
+  adder. See `rtl_variants/README.md`.
+- **The two memories of the pipeline** rule out programs that change their own
+  instructions. The random tests leave them out and count them.
+
+Still open:
+
+- Running the bitstream on a ZedBoard, after checking jumper J18
+- Loading a program into the hardware without a new bitstream
+- More than 16 bytes of memory
