@@ -14,3 +14,5 @@ __pycache__/
 studio/build/
 *.vcd
 studio/data/
+node_modules/
+studio/frontend/dist/
