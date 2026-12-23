@@ -34,7 +34,10 @@ module tb_pipeline;
         dut.u_imem.mem[i] = image[127 - 8*i -: 8];
         dut.u_dmem.mem[i] = image[127 - 8*i -: 8];
       end
-      @(negedge clk); @(negedge clk); rst = 1'b0;
+      // Two more clock edges in reset: Verilator 5.020 shows a memory written from here to the
+      // rest of the design only at the next edge, and the checker copies it at the one after
+      repeat (3) @(negedge clk);
+      rst = 1'b0;
       cycles = 0; stalls = 0; flushes = 0;
     end
   endtask
