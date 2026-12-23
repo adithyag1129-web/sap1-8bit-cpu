@@ -52,7 +52,8 @@ Restart if asked, open Ubuntu, then:
     pip install -e .[app,dev]
     python -m pytest
 
-This was tested on Ubuntu 24.04 with Verilator 5.020, but not inside WSL2 itself.
+Tested from a clean clone inside WSL2 on Ubuntu 26.04 with Verilator 5.032. The GitHub
+checks use Ubuntu 24.04. The interface was built with Node.js on Windows.
 Native Windows builds have not been tested.
 
 ## Web application
@@ -89,6 +90,7 @@ endpoint is at http://localhost:8000/docs.
 | Simulation | `sessions` (create, inspect, `step`, `run`, `reset`, `poke`, delete), `waveform`, `rtl/build` |
 | Live run | WebSocket `sessions/{id}/live`: run and pause at a chosen speed |
 | Verification | `verification`: start a run, read progress and the last report |
+| Comparison | `ppa` (saved Vivado reports), `architectures` (one program on every version) |
 | Saved work | `programs`, `runs` (kept in `studio/data/studio.db`) |
 
 It has no login, so it listens on this computer only. Do not expose it to a network.
@@ -135,6 +137,12 @@ repository root:
 
 The second command counts the cycles in Verilator. A test fails if the RTL no longer
 matches the saved reports.
+
+## Comparing architectures
+
+The Architectures tab runs one program of your choice on the RTL of all five versions and
+shows how each is built, its cycles and its total run time. It refuses programs that run
+bytes they stored themselves, because the pipeline cannot run those.
 
 ## Tests of the tools
 

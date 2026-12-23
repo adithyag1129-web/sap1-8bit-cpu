@@ -10,6 +10,11 @@ export type Version = {
   fibonacci: { cycles: number; instructions: number; cpi: number; ns: number; commit: string };
 };
 
+/** One program on one version, measured on the RTL. */
+export type ProgramRun = { id: string; title: string; cycles: number; instructions: number; cpi: number; outputs: number[] };
+/** Nanoseconds at the version's highest clock. */
+export const runTime = (run: { cycles: number }, v: Version) => Math.round(run.cycles * v.fastest.period_ns * 10) / 10;
+
 export type Measure = { key: string; title: string; unit: string; note: string; higherIsBetter: boolean; of: (v: Version) => number };
 export const MEASURES: Measure[] = [
   { key: "luts", title: "LUTs", unit: "", note: "Routed with a 10 ns clock", higherIsBetter: false, of: (v) => v.same_clock.luts },

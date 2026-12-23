@@ -47,6 +47,8 @@ Plan and phases: `docs/ARCHITECTURE.md`. Tools: `studio/README.md`.
 
 - Phases 1 to 7: pull requests #1 to #6. Phase 8 (variants, place and route, PPA tab): done.
 - Phase 9 (5-stage pipeline in `rtl_variants/pipeline`): done.
+- Phase 10 (Architectures tab, README, `docs/INTERVIEW.md`): done. No phases are left.
+- Still open: nothing has been tested on a real board.
 - The full pipeline proof needs several GB of memory. Let the GitHub checks run it.
 - Variants are in `rtl_variants/`, reports in `ppa/reports`. After changing a variant or
   `ppa/ppa.tcl`, run `python ppa/run_ppa.py <version>`, then record the cycles (below).

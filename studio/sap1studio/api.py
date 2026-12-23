@@ -28,6 +28,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .assembler import AssemblyFailed, assemble
 from .disassembler import disassemble, disassemble_byte, parse_mem
 from .isa import INSTRUCTIONS
+from .architectures import Unsupported, compare
 from .ppa import ReportError, report
 from .simulator import CpuState, Simulator, SimulatorError, build
 from .verify import verify
@@ -54,6 +55,10 @@ class Source(Body):
 class MachineCode(Body):
     image: Image | None = None
     mem: str | None = Field(None, max_length=20_000)
+
+
+class Program(Body):
+    image: Image
 
 
 class NewSession(Body):
@@ -451,6 +456,14 @@ def create_app(database: Path | str | None = None) -> FastAPI:
             return report()
         except ReportError as failure:
             raise HTTPException(500, f"A saved report cannot be read. {failure}") from failure
+
+    @app.post("/api/architectures", tags=["architectures"])
+    def architectures(body: Program) -> list[dict]:
+        """Run one program on the RTL of every version. The first call compiles them."""
+        try:
+            return compare(body.image)
+        except Unsupported as failure:
+            raise HTTPException(422, str(failure)) from failure
 
     if FRONTEND.is_dir():
         app.mount("/", StaticFiles(directory=FRONTEND, html=True), name="frontend")
