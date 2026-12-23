@@ -40,3 +40,13 @@ Check jumper J18 before programming (see NOTES.md).
 
 Synthesis scripts must `cd` into their output folder before `synth_design`.
 Otherwise Vivado deletes `fibonacci.mem` from this folder when it finishes.
+
+## Architecture Studio
+
+Plan and phases: `docs/ARCHITECTURE.md`. Tools: `studio/README.md`.
+
+- The RTL in this folder is the baseline. Do not move or rewrite it.
+- Show only values that come from the Verilated RTL. Python models are for tests.
+- Never invent synthesis, timing or power numbers.
+- Branch from `develop` as `feature/*` or `fix/*`, and open a pull request to `develop`.
+- Merging any pull request needs the owner's explicit approval. Never push to `main`.

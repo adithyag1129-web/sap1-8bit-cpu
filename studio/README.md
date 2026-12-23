@@ -22,7 +22,48 @@ The `.mem` file works with the CPU's `INIT_FILE` parameter.
 Numbers are decimal, `0x` hex or `0b` binary. Every error is reported with its line
 number. Only instructions the CPU has are accepted.
 
-## Tests
+## Running programs on the real RTL
 
+`run` compiles this repository's `cpu.sv` with Verilator and runs your program on it.
+No Python model of the CPU is involved.
+
+    python -m sap1studio run programs/fibonacci.asm
+    python -m sap1studio run programs/countdown.asm --trace
+    python -m sap1studio run programs/fibonacci.asm --vcd fib.vcd
+
+`--trace` prints every clock cycle. Each line is sampled before the rising edge: the
+registers hold their current values, and the bus and control signals show what the edge
+will do. Open the `.vcd` file with `gtkwave fib.vcd`.
+
+### Installing Verilator on Windows
+
+Use WSL2, which runs Ubuntu inside Windows. In PowerShell as administrator:
+
+    wsl --install -d Ubuntu-24.04
+
+Restart if asked, open Ubuntu, then:
+
+    sudo apt update
+    sudo apt install -y verilator g++ make git python3-venv gtkwave
+    git clone https://github.com/adithyag1129-web/sap1-8bit-cpu
+    cd sap1-8bit-cpu/studio
+    python3 -m venv .venv
+    source .venv/bin/activate
     pip install -e .[dev]
     python -m pytest
+
+This was tested on Ubuntu 24.04 with Verilator 5.020, but not inside WSL2 itself.
+Native Windows builds have not been tested.
+
+## Tests
+
+    python -m pytest             # toolchain and simulator
+    python rtl_regression.py     # the original testbenches, without Vivado
+
+The simulator tests compare 500 random programs with a separate model in
+`tests/reference_model.py`, including cycle counts. They are skipped if Verilator is
+missing. `rtl_regression.py` uses a simple stand-in for the Xilinx clock buffer, so it
+does not replace the Vivado run of `tb_fpga_top`. Test counts can differ slightly from
+Vivado because the random numbers differ.
+
+GitHub runs both commands automatically on every pull request.

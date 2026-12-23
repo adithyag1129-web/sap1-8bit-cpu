@@ -1,0 +1,28 @@
+// Makes internal signals readable from C++ without editing the RTL.
+`verilator_config
+public_flat_rd -module "cpu" -var "bus_sel"
+public_flat_rd -module "cpu" -var "mar_load"
+public_flat_rd -module "cpu" -var "ir_load"
+public_flat_rd -module "cpu" -var "pc_inc"
+public_flat_rd -module "cpu" -var "pc_load"
+public_flat_rd -module "cpu" -var "a_load"
+public_flat_rd -module "cpu" -var "b_load"
+public_flat_rd -module "cpu" -var "out_load"
+public_flat_rd -module "cpu" -var "ram_we"
+public_flat_rd -module "cpu" -var "sub"
+public_flat_rd -module "cpu" -var "carry_flag"
+public_flat_rd -module "cpu" -var "zero_flag"
+public_flat_rd -module "cpu" -var "data"
+public_flat_rd -module "cpu" -var "pc"
+public_flat_rd -module "cpu" -var "mar"
+public_flat_rd -module "cpu" -var "ir"
+public_flat_rd -module "cpu" -var "a"
+public_flat_rd -module "cpu" -var "b"
+public_flat_rd -module "cpu" -var "alu_result"
+public_flat_rd -module "cpu" -var "alu_carry"
+public_flat_rd -module "cpu" -var "alu_zero"
+public_flat_rd -module "control_unit" -var "state"
+public_flat_rw -module "ram" -var "mem" @(posedge clk)
+
+// OP_NOP documents the instruction set; the control unit handles NOP as its default.
+lint_off -rule UNUSEDPARAM -file "*sap1_pkg.sv" -match "*OP_NOP*"
