@@ -109,6 +109,10 @@ def run_pipeline(sources: list[Path] | None = None, only: set[str] | None = None
     if only is None:
         jobs.append(("cvc5", "cover", []))
     began = time.monotonic()
+    # The first start of YoWASP compiles Yosys into a shared file, without a lock. Do that
+    # once before starting several at the same time.
+    if shutil.which("yowasp-yosys"):
+        subprocess.run(["yowasp-yosys", "-V"], capture_output=True)
     # Three at most: each solver can need a gigabyte or more
     with ThreadPoolExecutor(min(3, os.cpu_count() or 1)) as pool:
         parts = list(pool.map(one, jobs))
