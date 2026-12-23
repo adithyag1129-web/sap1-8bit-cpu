@@ -97,11 +97,12 @@ class Session:
         self.image = image
         self.lock = threading.Lock()
         self.sim = Simulator(image, history=MAX_RUN + 1)
-        self.outputs: list[int] = []
-        self.recorded = False
+        self.restarted()
 
     def restarted(self) -> None:
-        self.outputs, self.recorded = [], False
+        self.outputs: list[int] = []     # the latest MAX_RUN values
+        self.output_count = 0            # all values since the reset
+        self.recorded = False
 
     def advance(self, action) -> list[CpuState]:
         """Run action(sim) and return the states it passed through, start included."""
@@ -109,7 +110,9 @@ class Session:
         action(self.sim)
         new = [s for s in self.sim.history if s.cycle >= start]
         # The write happens at the edge that ends a cycle, so the last one is pending
-        self.outputs += [s.bus for s in new[:-1] if "out_load" in s.control]
+        written = [s.bus for s in new[:-1] if "out_load" in s.control]
+        self.output_count += len(written)
+        self.outputs = (self.outputs + written)[-MAX_RUN:] if written else self.outputs
         return new
 
 
@@ -290,8 +293,9 @@ def create_app(database: Path | str | None = None) -> FastAPI:
         """Run at a chosen speed, one message per cycle.
 
         Send {"action": "run", "breakpoints": [], "cycles_per_second": 5} or
-        {"action": "pause"}. Each reply has "state" and "running"; when a run ends,
-        "reason" is halted, breakpoint or paused.
+        {"action": "pause"}. Each reply has "state", "running" and "new_outputs", the
+        values written by OUT in that cycle. When a run ends, "reason" is halted,
+        breakpoint or paused.
         """
         origin = socket.headers.get("origin")
         if origin and urlsplit(origin).hostname not in ("localhost", "127.0.0.1", "::1"):
@@ -307,9 +311,13 @@ def create_app(database: Path | str | None = None) -> FastAPI:
 
         def one_cycle() -> dict:
             with session.lock:
+                before = session.output_count
                 if not session.sim.state.halted:
                     session.advance(lambda sim: sim.step())
-                return {"state": encode(session.sim.state), **reply(session, [])}
+                finish(session)
+                new = session.output_count - before
+                return {"state": encode(session.sim.state),
+                        "new_outputs": session.outputs[-new:] if new else []}
 
         receiver: asyncio.Task | None = None
         running, command = False, LiveCommand(action="pause")
@@ -324,7 +332,7 @@ def create_app(database: Path | str | None = None) -> FastAPI:
                               if state["state"] == "FETCH1" and state["pc"] in command.breakpoints
                               else None)
                     running = reason is None
-                    await socket.send_json({"state": state, "outputs": message["outputs"],
+                    await socket.send_json({"state": state, "new_outputs": message["new_outputs"],
                                             "running": running, "reason": reason})
                     pause = 1 / command.cycles_per_second - (time.monotonic() - began)
                     await asyncio.wait({receiver}, timeout=max(pause, 0) if running else None)
