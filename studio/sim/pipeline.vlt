@@ -1,0 +1,30 @@
+// Makes internal signals readable from C++ without editing the RTL.
+`verilator_config
+public_flat_rd -module "cpu" -var "a"
+public_flat_rd -module "cpu" -var "stall"
+public_flat_rd -module "cpu" -var "jump"
+public_flat_rd -module "cpu" -var "id_valid"
+public_flat_rd -module "cpu" -var "n"
+public_flat_rd -module "cpu" -var "id_arith"
+public_flat_rd -module "cpu" -var "id_load"
+public_flat_rd -module "cpu" -var "ex_store"
+public_flat_rd -module "cpu" -var "ex_value"
+public_flat_rd -module "cpu" -var "mem_store"
+public_flat_rd -module "cpu" -var "mem_addr"
+public_flat_rd -module "cpu" -var "ex_arith"
+public_flat_rd -module "cpu" -var "ex_out"
+public_flat_rd -module "cpu" -var "mem_writes_a"
+public_flat_rd -module "cpu" -var "wb_writes_a"
+public_flat_rd -module "pipeline_checks" -var "wb_v"
+public_flat_rd -module "pipeline_checks" -var "wb_pc"
+public_flat_rd -module "pipeline_checks" -var "wb_ir"
+public_flat_rd -module "pipeline_checks" -var "wb_carry"
+public_flat_rd -module "pipeline_checks" -var "wb_zero"
+public_flat_rd -module "pipeline_checks" -var "wb_store"
+public_flat_rd -module "pipeline_checks" -var "wb_addr"
+public_flat_rd -module "pipeline_checks" -var "wb_data"
+public_flat_rw -module "instruction_memory" -var "mem"
+public_flat_rw -module "data_memory" -var "mem" @(posedge clk)
+
+// OP_NOP documents the instruction set; NOP needs no logic of its own.
+lint_off -rule UNUSEDPARAM -file "*sap1_pkg.sv" -match "*OP_NOP*"

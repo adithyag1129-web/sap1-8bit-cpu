@@ -6,9 +6,8 @@ import sys
 import pytest
 
 from sap1studio.assembler import assemble
-from sap1studio.ppa import REPORTS, ReportError, load, report
-from sap1studio.simulator import ROOT, Simulator
-from sap1studio.variants import VARIANTS
+from sap1studio.ppa import REPORTS, VERSIONS, ReportError, load, measure, report
+from sap1studio.simulator import ROOT
 
 sys.path.insert(0, str(ROOT / "ppa"))
 from run_ppa import fingerprint, inputs  # noqa: E402
@@ -17,10 +16,10 @@ FIBONACCI = [0, 1, 1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144, 233]
 
 
 def test_every_version_has_reports():
-    assert [v["id"] for v in report()] == list(VARIANTS)
+    assert [v["id"] for v in report()] == list(VERSIONS)
 
 
-@pytest.mark.parametrize("version", VARIANTS)
+@pytest.mark.parametrize("version", VERSIONS)
 def test_reports_were_made_from_the_current_rtl_and_script(version):
     about = load(REPORTS / version)["about"]
     assert about["source_sha256"] == fingerprint(inputs(version)), "run ppa/run_ppa.py again"
@@ -38,12 +37,12 @@ def test_all_versions_used_the_same_settings():
 
 
 @pytest.mark.skipif(shutil.which("verilator") is None, reason="Verilator is not installed")
-@pytest.mark.parametrize("version", VARIANTS)
+@pytest.mark.parametrize("version", VERSIONS)
 def test_saved_cycle_counts_match_the_rtl(version):
     saved = load(REPORTS / version)["fibonacci"]
     source = (ROOT / "studio" / "programs" / "fibonacci.asm").read_text(encoding="utf-8")
-    with Simulator(assemble(source).image, variant=version) as sim:
-        assert sim.run().cycle == saved["cycles"]
+    assert measure(version, assemble(source).image) == (
+        saved["cycles"], saved["instructions"], saved["outputs"])
     assert saved["outputs"] == FIBONACCI
 
 

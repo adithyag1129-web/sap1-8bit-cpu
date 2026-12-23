@@ -14,6 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 RTL = ("sap1_pkg.sv", "alu.sv", "register.sv", "program_counter.sv", "ram.sv", "bus.sv",
        "control_unit.sv", "cpu.sv")
+PIPELINE = ("sap1_pkg.sv", "alu.sv", "instruction_memory.sv", "data_memory.sv", "cpu.sv")
 
 
 def qualify(text: str, package: str) -> str:
@@ -37,7 +38,7 @@ def sources_of(variant: str = "baseline") -> list[Path]:
     if variant != "baseline" and not own.is_dir():
         raise ValueError(f"no version called {variant}")
     return [own / name if variant != "baseline" and (own / name).exists() else ROOT / name
-            for name in RTL]
+            for name in (PIPELINE if variant == "pipeline" else RTL)]
 
 
 def bind_of(variant: str = "baseline") -> Path:
@@ -77,3 +78,50 @@ def prepare(folder: Path, sources: list[Path] | None = None, checks: bool = Fals
         shutil.copy(ROOT / "formal" / "cpu_checks.sv", folder)
     shutil.copy(ROOT / "fibonacci.mem", folder)
     return [s.name for s in sources] + (["cpu_checks.sv"] if checks else [])
+
+
+def prepare_pipeline(folder: Path, goals: int, solver: str,
+                     sources: list[Path] | None = None) -> None:
+    """The pipeline with its checks, set up to prove the properties whose bit in goals is 1.
+
+    The program becomes any fixed 128 bits, and the data memory starts with any contents.
+    """
+    own = ROOT / "rtl_variants" / "pipeline"
+    folder.mkdir(parents=True, exist_ok=True)
+    package = (ROOT / "sap1_pkg.sv").read_text(encoding="utf-8")
+    word = "{" + ", ".join(f"mem[{i}]" for i in range(15, -1, -1)) + "}"
+    for source in [*(sources or sources_of("pipeline")), own / "pipeline_checks.sv"]:
+        text = source.read_text(encoding="utf-8")
+        if source.name != "sap1_pkg.sv":
+            text = qualify(text, package)
+        if source.name in ("instruction_memory.sv", "data_memory.sv"):
+            text, found = re.subn(r"  initial begin.*?\n  end\n", "", text, flags=re.S)
+            if found != 1:
+                raise ValueError(f"expected one initial block in {source.name}")
+            text = _once(text, "output logic [7:0] q\n",
+                         "output logic [7:0] q,\n  output logic [127:0] f_mem\n")
+        if source.name == "instruction_memory.sv":
+            text = _once(text, "logic [7:0] mem [0:15];",
+                         "(* anyconst *) logic [127:0] f_program;\n  assign f_mem = f_program;")
+            text = _once(text, "mem[addr]", "f_program[{addr, 3'b000} +: 8]")
+        if source.name == "data_memory.sv":
+            text = _once(text, "\nendmodule", f"\n  assign f_mem = {word};\nendmodule")
+        if source.name == "cpu.sv":
+            text = _once(text, ".q(fetched));", ".q(fetched), .f_mem(f_imem));")
+            text = _once(text, ".q(ram_q));", ".q(ram_q), .f_mem(f_dmem));")
+            text = _once(text, "  // ---- IF ----\n",
+                         "  logic [127:0] f_imem, f_dmem;\n  // ---- IF ----\n")
+            bind = (own / "pipeline_checks_bind.sv").read_text(encoding="utf-8")
+            instance = bind[bind.index("bind cpu ") + 9:]
+            for name in ("imem", "dmem"):
+                instance, found = re.subn(rf"\.{name}\(\{{.*?\}}\)", f".{name}(f_{name})",
+                                          instance, flags=re.S)
+                if found != 1:
+                    raise ValueError(f"expected one .{name} in the bind file")
+            instance = _once(instance, "pipeline_checks u_checks",
+                             f"pipeline_checks #(.GOALS(32'h{goals:08x})) u_checks")
+            text = _once(text, "\nendmodule", "\n\n  " + instance + "endmodule")
+        (folder / source.name).write_text(text, encoding="utf-8", newline="\n")
+    script = (ROOT / "formal" / "pipeline.sby").read_text(encoding="utf-8")
+    (folder / "pipeline.sby").write_text(_once(script, "smtbmc SOLVER", f"smtbmc {solver}"),
+                                         encoding="utf-8", newline="\n")

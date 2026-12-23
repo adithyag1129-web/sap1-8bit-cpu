@@ -3,11 +3,11 @@ export type Point = {
   luts: number; memory_luts: number; flip_flops: number; latches: number;
 };
 export type Version = {
-  id: string; title: string; change: string;
+  id: string; title: string; change: string; memories: number;
   about: { commit: string; tool: string; part: string; mode: string; date: string; critical_warnings: number };
   same_clock: Point; fastest: Point;
   sweep: { period_ns: number; setup_slack_ns: number; met: boolean }[];
-  fibonacci: { cycles: number; instructions: number; ns: number; commit: string };
+  fibonacci: { cycles: number; instructions: number; cpi: number; ns: number; commit: string };
 };
 
 export type Measure = { key: string; title: string; unit: string; note: string; higherIsBetter: boolean; of: (v: Version) => number };
@@ -16,6 +16,7 @@ export const MEASURES: Measure[] = [
   { key: "ffs", title: "Flip-flops", unit: "", note: "Routed with a 10 ns clock", higherIsBetter: false, of: (v) => v.same_clock.flip_flops },
   { key: "mhz", title: "Highest clock", unit: "MHz", note: "Fastest run that met timing", higherIsBetter: true, of: (v) => v.fastest.mhz },
   { key: "cycles", title: "Fibonacci cycles", unit: "", note: "Counted on the RTL in Verilator", higherIsBetter: false, of: (v) => v.fibonacci.cycles },
+  { key: "cpi", title: "Cycles per instruction", unit: "", note: "Average over the Fibonacci program", higherIsBetter: false, of: (v) => v.fibonacci.cpi },
   { key: "ns", title: "Fibonacci run time", unit: "ns", note: "Cycles at the highest clock", higherIsBetter: false, of: (v) => v.fibonacci.ns },
 ];
 

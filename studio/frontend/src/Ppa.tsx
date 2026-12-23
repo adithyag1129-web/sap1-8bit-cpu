@@ -13,7 +13,7 @@ export function MeasureChart({ measure, versions }: { measure: Measure; versions
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={rows} layout="vertical" margin={{ left: 0, right: 56, top: 4, bottom: 4 }}>
             <XAxis type="number" domain={[0, "dataMax"]} hide />
-            <YAxis type="category" dataKey="title" width={108} axisLine={false} tickLine={false} tick={{ fill: "var(--color-ink)", fontSize: 14 }} />
+            <YAxis type="category" dataKey="title" width={116} axisLine={false} tickLine={false} tick={{ fill: "var(--color-ink)", fontSize: 14 }} />
             <Tooltip cursor={{ fill: "var(--color-raised)" }} formatter={(n) => [`${Number(n).toLocaleString()} ${measure.unit}`.trim(), measure.title]}
               contentStyle={{ background: "var(--color-ground)", border: "1px solid var(--color-line)" }} labelStyle={{ color: "var(--color-ink)" }} itemStyle={{ color: "var(--color-ink)" }} />
             <Bar dataKey="value" fill="var(--color-bus)" barSize={16} radius={[0, 4, 4, 0]} isAnimationActive={false}>
@@ -57,6 +57,7 @@ export function Ppa() {
           </tr>)}</tbody></table></div>
         <ul className="mt-4 space-y-1">{versions.filter((v) => v !== base).map((v) => { const list = worse(v, base); return (
           <li key={v.id}><span className="font-semibold">{v.title}:</span> {overall(v, base)}. {list.length ? `Worse in: ${list.join(", ")}` : "Not worse in any of these"}.</li>); })}</ul>
+        {versions.some((v) => v.memories > 1) && <p className="mt-3 max-w-[75ch]">The pipeline is not a like-for-like swap. It has two 16-byte memories, one for the program and one for data, where the SAP-1 has one. That is part of why it is faster, and means it cannot run programs that change their own instructions.</p>}
         <p className="mt-3 max-w-[75ch] text-quiet">Place and route varies from run to run, so treat clock differences of a few percent as noise. The fastest clock period that met timing is shown above; all the periods tried are listed below.</p>
 
         <h2 className="mt-10 text-lg font-semibold">Clock periods tried</h2>

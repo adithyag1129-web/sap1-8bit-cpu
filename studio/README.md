@@ -116,7 +116,7 @@ temporary copies with small documented changes. The proofs cover the logic, not 
 `tb_fpga_top` uses a stand-in for the Xilinx clock buffer, so it does not replace the
 Vivado run. Test counts can differ slightly from Vivado because the random numbers differ.
 
-Add `--variant no_b`, `direct_fetch` or `combined` to check a version in
+Add `--variant no_b`, `direct_fetch`, `combined` or `pipeline` to check a version in
 [rtl_variants](../rtl_variants/README.md) in the same way.
 
 ## Size and speed

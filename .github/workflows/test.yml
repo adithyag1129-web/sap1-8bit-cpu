@@ -11,7 +11,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: studio
@@ -24,7 +24,9 @@ jobs:
           python3 -m venv .venv
           .venv/bin/pip install -e .[app,dev,formal]
       - name: Toolchain and simulator tests
-        run: .venv/bin/python -m pytest
+        run: |
+          source .venv/bin/activate   # the proof tools are in there; without them their tests are skipped
+          python -m pytest -rs
       - name: Verification, original testbenches and formal proofs
         run: |
           source .venv/bin/activate
@@ -33,11 +35,12 @@ jobs:
   variants:
     name: Version ${{ matrix.variant }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # The slowest single proof of the pipeline took 442 s on a PC, and there are twelve runs
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        variant: [no_b, direct_fetch, combined]
+        variant: [no_b, direct_fetch, combined, pipeline]
     defaults:
       run:
         working-directory: studio
@@ -50,6 +53,7 @@ jobs:
       - name: Random programs, coverage, assertions and formal proofs
         run: |
           source .venv/bin/activate
+          cvc5 --version | head -1; z3 --version
           python -m sap1studio verify --variant ${{ matrix.variant }}
 
   frontend:
