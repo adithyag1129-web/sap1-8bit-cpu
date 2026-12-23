@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS runs (
 class Store:
     def __init__(self, path: Path | str | None = None):
         path = Path(path or os.environ.get("SAP1_DB") or DEFAULT)
+        self.path = path
         path.parent.mkdir(parents=True, exist_ok=True)
         self._db = sqlite3.connect(path, check_same_thread=False)
         self._db.row_factory = sqlite3.Row

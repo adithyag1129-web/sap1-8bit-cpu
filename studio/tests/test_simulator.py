@@ -4,10 +4,11 @@ from pathlib import Path
 
 import pytest
 
-from reference_model import Model
+
 from sap1studio.__main__ import main
 from sap1studio.assembler import assemble
 from sap1studio.isa import BY_OPCODE
+from sap1studio.reference_model import Model
 from sap1studio.simulator import Simulator, SimulatorError
 
 pytestmark = pytest.mark.skipif(shutil.which("verilator") is None,

@@ -1,4 +1,4 @@
-"""Command line: python -m sap1studio asm|disasm|run|serve ..."""
+"""Command line: python -m sap1studio asm|disasm|run|serve|verify ..."""
 from __future__ import annotations
 
 import argparse
@@ -8,6 +8,7 @@ from pathlib import Path
 from .assembler import AssemblyFailed, assemble
 from .disassembler import disassemble, disassemble_byte, parse_mem
 from .simulator import CpuState, Simulator, SimulatorError, build
+from .verify import summary, verify
 
 
 def _trace_line(s: CpuState) -> str:
@@ -65,11 +66,19 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--vcd", type=Path, help="write a waveform for GTKWave")
     serve = commands.add_parser("serve", help="start the web application")
     serve.add_argument("--port", type=int, default=8000)
+    check = commands.add_parser("verify", help="run every check on the CPU")
+    check.add_argument("--programs", type=int, default=500, help="random programs to compare")
+    check.add_argument("--seed", type=int, default=1)
+    check.add_argument("--no-formal", action="store_true", help="skip the formal proofs")
     args = parser.parse_args(argv)
 
     try:
         if args.command == "serve":
             return _serve(args.port)
+        if args.command == "verify":
+            report = verify(args.programs, args.seed, not args.no_formal)
+            print(summary(report))
+            return 0 if report["passed"] else 1
         source = args.input.read_text(encoding="utf-8")
         if args.command == "run":
             return _run(args, source)

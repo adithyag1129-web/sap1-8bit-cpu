@@ -1,4 +1,5 @@
-"""Instruction-level SAP-1 model. For tests only: the application never uses it."""
+"""Instruction-level SAP-1 model, used only to verify the RTL. Nothing it produces is ever
+shown as a simulation result."""
 from dataclasses import dataclass, field
 
 
