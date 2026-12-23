@@ -8,7 +8,7 @@ import re
 from pathlib import Path
 
 from . import pipeline
-from .simulator import ROOT
+from .simulator import ROOT, Simulator, SimulatorError
 from .variants import VARIANTS
 
 REPORTS = ROOT / "ppa" / "reports"
@@ -82,19 +82,22 @@ def report(folder: Path = REPORTS) -> list[dict]:
             for name, (title, change, memories) in VERSIONS.items() if (folder / name).is_dir()]
 
 
-def measure(name: str, image: list[int]) -> tuple[int, int, list[int]]:
-    """Clock cycles, instructions and OUT values of a program that halts, from the RTL."""
-    from .simulator import Simulator
+def measure(name: str, image: list[int],
+            limit: int = 10_000) -> tuple[int, int, list[int]] | None:
+    """Clock cycles, instructions and OUT values of a program, from the RTL. None if it does
+    not halt within the limit."""
     if name == pipeline.NAME:
-        result = pipeline.run([image], limit=10_000)[0]
-        if not result.get("halted"):
-            raise ReportError(f"{name}: the program did not halt")
+        result = pipeline.run([image], limit)[0]
+        if "error" in result:
+            raise SimulatorError(result["error"])
+        if not result["halted"]:
+            return None
         retired = result["retired"]
         return result["cycles"], len(retired), [i["out"] for i in retired if i["ir"] >> 4 == 0xE]
-    with Simulator(image, variant=name) as sim:
-        state = sim.run()
+    with Simulator(image, history=limit + 1, variant=name) as sim:
+        state = sim.run(limit)
         if not state.halted:
-            raise ReportError(f"{name}: the program did not halt")
+            return None
         return (state.cycle, sum(s.at_instruction_start for s in sim.history),
                 [s.bus for s in sim.history if "out_load" in s.control])
 
@@ -107,7 +110,10 @@ def record_cycles(folder: Path = REPORTS) -> None:
     for name in VERSIONS:
         if not (folder / name).is_dir():
             continue
-        cycles, instructions, outputs = measure(name, assemble(source).image)
+        result = measure(name, assemble(source).image)
+        if result is None:
+            raise ReportError(f"{name}: the Fibonacci program did not halt")
+        cycles, instructions, outputs = result
         (folder / name / "fibonacci.json").write_text(json.dumps({
             "tool": "Verilator", "commit": commit(), "cycles": cycles,
             "instructions": instructions, "outputs": outputs}, indent=2) + "\n",

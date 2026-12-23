@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { change, MEASURES, percent, worse, type Version } from "./compare";
+import { change, MEASURES, percent, runTime, worse, type Version } from "./compare";
 
 const version = (id: string, luts: number, mhz: number) => ({
   id, title: id, change: "", same_clock: { luts, flip_flops: 48 }, fastest: { mhz },
@@ -21,4 +21,9 @@ test("worse means more area or a lower clock", () => {
   expect(worse(version("x", 40, 100), base)).toEqual(["Highest clock −50.0%", "Fibonacci run time +100.0%"]);
   expect(worse(version("x", 50, 200), base)).toEqual([]);
   expect(change(mhz, version("x", 50, 100), base)).toBeCloseTo(-50);
+});
+
+test("run time is cycles times the clock period", () => {
+  const v = { fastest: { period_ns: 4.4 } } as unknown as Version;
+  expect(runTime({ cycles: 276 }, v)).toBe(1214.4);
 });
