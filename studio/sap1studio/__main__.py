@@ -1,4 +1,4 @@
-"""Command line: python -m sap1studio asm|disasm|run ..."""
+"""Command line: python -m sap1studio asm|disasm|run|serve ..."""
 from __future__ import annotations
 
 import argparse
@@ -7,7 +7,7 @@ from pathlib import Path
 
 from .assembler import AssemblyFailed, assemble
 from .disassembler import disassemble, disassemble_byte, parse_mem
-from .simulator import CpuState, Simulator, SimulatorError
+from .simulator import CpuState, Simulator, SimulatorError, build
 
 
 def _trace_line(s: CpuState) -> str:
@@ -36,6 +36,20 @@ def _run(args: argparse.Namespace, source: str) -> int:
     return 0 if state.halted else 2
 
 
+def _serve(port: int) -> int:
+    try:
+        import uvicorn
+
+        from .api import create_app
+    except ImportError:
+        print("error: install the backend first: pip install -e .[app]", file=sys.stderr)
+        return 1
+    build()               # report a missing Verilator now, not on the first click
+    print(f"SAP-1 Studio: http://localhost:{port}   API: http://localhost:{port}/docs")
+    uvicorn.run(create_app(), host="127.0.0.1", port=port, log_level="warning")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="sap1studio")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -49,9 +63,13 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--max-cycles", type=int, default=10_000)
     run.add_argument("--trace", action="store_true", help="print every clock cycle")
     run.add_argument("--vcd", type=Path, help="write a waveform for GTKWave")
+    serve = commands.add_parser("serve", help="start the web application")
+    serve.add_argument("--port", type=int, default=8000)
     args = parser.parse_args(argv)
 
     try:
+        if args.command == "serve":
+            return _serve(args.port)
         source = args.input.read_text(encoding="utf-8")
         if args.command == "run":
             return _run(args, source)

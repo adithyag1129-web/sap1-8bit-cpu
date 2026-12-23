@@ -22,7 +22,7 @@ jobs:
       - name: Install the Python package
         run: |
           python3 -m venv .venv
-          .venv/bin/pip install -e .[dev]
+          .venv/bin/pip install -e .[app,dev]
       - name: Toolchain and simulator tests
         run: .venv/bin/python -m pytest
       - name: Original SystemVerilog testbenches
