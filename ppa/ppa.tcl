@@ -1,5 +1,7 @@
 # ppa.tcl - place and route cpu.sv alone, out of context. Started by run_ppa.py, which
-# copies the sources into an empty folder first: synthesis deletes .mem files there.
+# copies the sources into src and starts this in a separate folder beside it. Synthesis
+# deletes .mem files from the folder it runs in, and every later run would then have
+# empty memory. Any critical warning stops the search.
 #
 # Every version of the CPU goes through exactly these steps. The search:
 #   1. one run at 10 ns, for comparing size under the same easy constraint
@@ -27,6 +29,9 @@ proc attempt {period} {
     opt_design
     place_design
     route_design
+    if {[get_msg_config -severity {CRITICAL WARNING} -count] > 0} {
+        error "critical warning at $period ns: see vivado.log"
+    }
 
     set text  [report_timing_summary -max_paths 1 -return_string]
     set usage [report_utilization -return_string]
@@ -46,7 +51,7 @@ proc attempt {period} {
     return $met
 }
 
-foreach f $files { if {[file extension $f] eq ".sv"} { read_verilog -sv $f } else { read_mem $f } }
+foreach f $files { set f ../src/$f; if {[file extension $f] eq ".sv"} { read_verilog -sv $f } else { read_mem $f } }
 set f [open clock.xdc w]; close $f
 read_xdc clock.xdc
 set f [open sweep.csv w]; puts $f "period_ns,wns_ns,whs_ns,wpws_ns,routing_errors,met"; close $f
