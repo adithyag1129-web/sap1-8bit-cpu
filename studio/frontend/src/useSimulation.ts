@@ -15,7 +15,7 @@ export function useSimulation() {
   const socket = useRef<WebSocket | null>(null);
 
   const disconnect = useCallback(() => {
-    if (socket.current) socket.current.onclose = null;
+    if (socket.current) socket.current.onclose = socket.current.onopen = null;
     socket.current?.close();
     socket.current = null;
     setRunning(false);
@@ -91,7 +91,11 @@ export function useSimulation() {
         setError("The live connection closed. Load the program again.");
       };
     },
-    pause: () => socket.current?.send(JSON.stringify({ action: "pause" })),
+    pause: () => {
+      if (socket.current?.readyState === WebSocket.OPEN)
+        socket.current.send(JSON.stringify({ action: "pause" }));
+      else disconnect();       // still connecting: the run command was never sent
+    },
   };
 }
 export type Simulation = ReturnType<typeof useSimulation>;
