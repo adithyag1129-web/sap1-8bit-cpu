@@ -78,7 +78,7 @@ export function useSimulation() {
         const m = JSON.parse(event.data);
         if (m.error) { setError(m.error); setRunning(false); return; }
         if (m.state) setTrace((old) => [...old, m.state as CpuState].slice(-TRACE_LIMIT));
-        if (m.outputs) setOutputs(m.outputs);
+        if (m.new_outputs?.length) setOutputs((old) => [...old, ...m.new_outputs].slice(-10_000));
         setRunning(m.running);
         if (m.reason === "breakpoint") setNote(`Stopped at the breakpoint on address ${m.state.pc}.`);
       };

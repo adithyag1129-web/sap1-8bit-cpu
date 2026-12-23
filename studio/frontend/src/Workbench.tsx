@@ -129,7 +129,7 @@ export function Workbench({ sim, draft, setDraft }: {
               <span>{explain(state)}</span>
             </p>
             <div className="mx-auto max-w-[800px] p-2"><Datapath s={state} /></div>
-            <p className="border-t border-line px-3 py-2">Output so far: <span className="font-mono text-bus">{sim.outputs.join(" ") || "nothing yet"}</span></p>
+            <p className="border-t border-line px-3 py-2">Output so far: <span className="font-mono text-bus">{sim.outputs.length > 200 && "… "}{sim.outputs.slice(-200).join(" ") || "nothing yet"}</span></p>
           </> : <p className="px-6 py-24 text-center text-quiet">Load the program to see it run on the CPU, one clock cycle at a time.</p>}
           {(sim.error || sim.note) && <p role="alert" className={`border-t border-line px-3 py-2 ${sim.error ? "text-fault" : "text-bus"}`}>{sim.error ?? sim.note}</p>}
         </section>
