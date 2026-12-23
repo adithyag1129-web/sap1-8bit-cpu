@@ -1,0 +1,35 @@
+@import "@fontsource-variable/archivo";
+@import "@fontsource-variable/spline-sans-mono";
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Archivo Variable", sans-serif;
+  --font-mono: "Spline Sans Mono Variable", monospace;
+  --color-ground: #18242e;
+  --color-panel: #20303c;
+  --color-raised: #2b3e4c;
+  --color-line: #41586a;
+  --color-ink: #e8eef2;
+  --color-quiet: #a9bac6;
+  --color-bus: #f0b54a;
+  --color-control: #6fcfc4;
+  --color-fault: #ff9a8a;
+}
+
+body { @apply bg-ground text-ink font-sans text-[15px] antialiased; }
+:focus-visible { outline: 2px solid var(--color-bus); outline-offset: 2px; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+
+@layer components {
+  .btn { @apply rounded border border-line bg-raised px-3 py-1.5 text-ink hover:border-quiet disabled:opacity-45 disabled:hover:border-line; }
+  .btn-main { @apply rounded border border-bus bg-bus px-3 py-1.5 font-semibold text-ground hover:brightness-110 disabled:opacity-45; }
+  .field { @apply rounded border border-line bg-ground px-2 py-1.5 text-ink; }
+  .panel { @apply border border-line bg-panel; }
+  .panel-title { @apply border-b border-line px-3 py-2 font-semibold; }
+}
+
+.wire { stroke: var(--color-line); stroke-width: 2; fill: none; }
+.wire-on { stroke: var(--color-bus); stroke-width: 4; stroke-dasharray: 9 5; animation: flow .5s linear 2; }
+@keyframes flow { from { stroke-dashoffset: 28; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .wire-on { animation: none; } }

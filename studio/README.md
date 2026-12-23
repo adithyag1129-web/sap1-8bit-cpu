@@ -55,11 +55,32 @@ Restart if asked, open Ubuntu, then:
 This was tested on Ubuntu 24.04 with Verilator 5.020, but not inside WSL2 itself.
 Native Windows builds have not been tested.
 
-## Backend
+## Web application
 
+![The workbench partway through an ADD instruction](../docs/images/workbench.png)
+
+Build the interface once (Node.js 22), then start everything with one command:
+
+    cd frontend && npm ci && npm run build && cd ..
     python -m sap1studio serve
 
-This starts the API at http://localhost:8000. Interactive documentation for every
+Open http://localhost:8000. In the workbench you can:
+
+- write a program, with errors shown as you type
+- run, pause, resume, reset, or step by one clock cycle or one instruction
+- click an address in the editor to set a breakpoint
+- click a memory byte to change it
+- follow the bus, control signals, registers and flags, all read from the RTL
+- download the `.mem` file, or a `.vcd` waveform of the loaded program from reset
+
+The diagram shows the cycle in progress: registers hold their current values, and the
+highlighted wires carry the value that will be stored at the next clock edge.
+
+To work on the interface itself, run `npm run dev` in `frontend` beside the backend.
+
+## Backend
+
+Interactive documentation for every
 endpoint is at http://localhost:8000/docs.
 
 | Group | Endpoints under `/api` |

@@ -27,3 +27,20 @@ jobs:
         run: .venv/bin/python -m pytest
       - name: Original SystemVerilog testbenches
         run: .venv/bin/python rtl_regression.py
+
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: studio/frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: studio/frontend/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
