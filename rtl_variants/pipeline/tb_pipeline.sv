@@ -26,15 +26,23 @@ module tb_pipeline;
   endtask
 
   // Load a program into both memories while in reset. Address 0 is the leftmost byte.
+  // On a clock edge: Verilator 5.020 does not show the rest of the design a memory that
+  // only a task writes.
+  logic         load = 1'b0;
+  logic [127:0] program_bytes;
+  always @(posedge clk)
+    if (load)
+      for (int i = 0; i < 16; i++) begin
+        dut.u_imem.mem[i] <= program_bytes[127 - 8*i -: 8];
+        dut.u_dmem.mem[i] <= program_bytes[127 - 8*i -: 8];
+      end
+
   task start(input logic [127:0] image);
     begin
-      @(negedge clk); rst = 1'b1;
-      @(posedge clk); #1;
-      for (int i = 0; i < 16; i++) begin
-        dut.u_imem.mem[i] = image[127 - 8*i -: 8];
-        dut.u_dmem.mem[i] = image[127 - 8*i -: 8];
-      end
-      @(negedge clk); @(negedge clk); rst = 1'b0;
+      @(negedge clk); rst = 1'b1;         // a store may still finish at the next edge
+      @(negedge clk); load = 1'b1; program_bytes = image;
+      @(negedge clk); load = 1'b0;
+      @(negedge clk); rst = 1'b0;         // the checker has copied the memory by now
       cycles = 0; stalls = 0; flushes = 0;
     end
   endtask

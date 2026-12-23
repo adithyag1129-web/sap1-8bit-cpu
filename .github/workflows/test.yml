@@ -24,7 +24,9 @@ jobs:
           python3 -m venv .venv
           .venv/bin/pip install -e .[app,dev,formal]
       - name: Toolchain and simulator tests
-        run: .venv/bin/python -m pytest
+        run: |
+          source .venv/bin/activate   # the proof tools are in there; without them their tests are skipped
+          python -m pytest -rs
       - name: Verification, original testbenches and formal proofs
         run: |
           source .venv/bin/activate
@@ -51,6 +53,7 @@ jobs:
       - name: Random programs, coverage, assertions and formal proofs
         run: |
           source .venv/bin/activate
+          cvc5 --version | head -1; z3 --version
           python -m sap1studio verify --variant ${{ matrix.variant }}
 
   frontend:

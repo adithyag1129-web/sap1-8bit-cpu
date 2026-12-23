@@ -195,8 +195,10 @@ def summary(report: dict) -> str:
              f"should be {f['expected']}, was {f['got']}" for f in sim["failures"]]
     rows += [f"coverage {g['covered']:3}/{g['total']:<3} {g['name']}" for g in sim["coverage"]]
     rows += [f"testbench {t['name']:16} {t['text']}" for t in report["testbenches"]]
-    rows += [f"formal {f['task']:7} {'PASS' if f['passed'] else 'FAILED'}  {f['meaning']}"
-             for f in report["formal"]]
+    for f in report["formal"]:
+        rows.append(f"formal {f['task']:7} {'PASS' if f['passed'] else 'FAILED'}  {f['meaning']}")
+        if not f["passed"]:
+            rows.append(f"  not proved: {' '.join(f['failed'])}\n{f['log']}")
     if report["formal_error"]:
         rows.append(f"formal not run: {report['formal_error']}")
     rows.append(f"{'PASS' if report['passed'] else 'FAILED'} in {report['seconds']} s "
