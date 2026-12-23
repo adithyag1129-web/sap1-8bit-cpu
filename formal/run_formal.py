@@ -109,7 +109,8 @@ def run_pipeline(sources: list[Path] | None = None, only: set[str] | None = None
     if only is None:
         jobs.append(("cvc5", "cover", []))
     began = time.monotonic()
-    with ThreadPoolExecutor(max(1, min(len(jobs), (os.cpu_count() or 2) - 1))) as pool:
+    # Three at most: each solver can need a gigabyte or more
+    with ThreadPoolExecutor(min(3, os.cpu_count() or 1)) as pool:
         parts = list(pool.map(one, jobs))
     seconds = round(time.monotonic() - began, 1)
     meanings = {"prove": f"Every instruction matches the instruction set, for any program and any "

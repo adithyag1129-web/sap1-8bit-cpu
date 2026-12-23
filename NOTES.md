@@ -109,6 +109,40 @@ did not have to change. `STEP_DIV` sets the speed.
 Placed and routed (`run_impl.tcl`): 92 LUTs, 94 flip-flops, no latches, and
 4.1 ns to spare out of the 10 ns clock period.
 
+## Faster versions (`rtl_variants`)
+
+Run time = clock cycles x clock period. Saving cycles only helps if the clock does not get
+much slower.
+
+- **No B register:** RAM feeds the ALU directly. ADD and SUB save a cycle, but one cycle
+  must now read RAM and add. Slower overall: 1231.4 ns instead of 1214.4 ns.
+- **Direct fetch:** the program counter addresses RAM itself. Every instruction saves a
+  cycle and the clock hardly changes: 913.5 ns.
+- **Both:** fewest cycles of the three, but the slowest clock: 1020.6 ns.
+
+## Pipeline (`rtl_variants/pipeline`)
+
+Like an assembly line: five instructions are in progress at once, each at a different
+stage. Usually one finishes every cycle. Problems appear when one instruction needs
+something that the one ahead has not finished:
+
+- **Forwarding:** take the result straight from a later stage instead of waiting.
+- **Stall:** JC or JZ right behind ADD or SUB waits one cycle for the flags.
+- **Flush:** after a taken jump, the instruction already fetched is thrown away.
+
+Fibonacci takes 91 cycles instead of 276, and 391.3 ns instead of 1214.4 ns. It needs two
+memories, so a program can no longer change its own instructions.
+
+## Formal proofs (`formal`)
+
+A test tries examples. A proof shows that no example can fail. The idea: if the CPU is
+right after one instruction, it is still right after the next, whatever that is. Then it
+is right forever.
+
+A proof can also be wrong. An early pipeline proof passed on broken pipelines because it
+assumed what it had to prove. So the tests now break the CPU on purpose and check that
+the proof fails.
+
 ## Before programming
 
 **Check jumper J18 on the ZedBoard first.** It sets the voltage of the bank the

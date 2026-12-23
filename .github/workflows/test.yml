@@ -11,7 +11,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: studio
@@ -33,7 +33,8 @@ jobs:
   variants:
     name: Version ${{ matrix.variant }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    # The slowest single proof of the pipeline took 442 s on a PC, and there are twelve runs
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:

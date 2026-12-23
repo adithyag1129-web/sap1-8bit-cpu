@@ -89,6 +89,7 @@ endpoint is at http://localhost:8000/docs.
 | Simulation | `sessions` (create, inspect, `step`, `run`, `reset`, `poke`, delete), `waveform`, `rtl/build` |
 | Live run | WebSocket `sessions/{id}/live`: run and pause at a chosen speed |
 | Verification | `verification`: start a run, read progress and the last report |
+| Comparison | `ppa` (saved Vivado reports), `architectures` (one program on every version) |
 | Saved work | `programs`, `runs` (kept in `studio/data/studio.db`) |
 
 It has no login, so it listens on this computer only. Do not expose it to a network.
@@ -115,6 +116,32 @@ temporary copies with small documented changes. The proofs cover the logic, not 
 
 `tb_fpga_top` uses a stand-in for the Xilinx clock buffer, so it does not replace the
 Vivado run. Test counts can differ slightly from Vivado because the random numbers differ.
+
+Add `--variant no_b`, `direct_fetch`, `combined` or `pipeline` to check a version in
+[rtl_variants](../rtl_variants/README.md) in the same way.
+
+## Size and speed
+
+    python -m sap1studio ppa
+
+prints the saved Vivado results, and the PPA tab draws them. Both only read
+the text reports in `ppa/reports`; a number that is missing there is an error. Total run
+time is the Fibonacci cycle count times the shortest clock period that met timing.
+
+To make the reports again (Vivado 2020.2, about half an hour per version), from the
+repository root:
+
+    python ppa/run_ppa.py baseline
+    cd studio && python -m sap1studio ppa --record-cycles
+
+The second command counts the cycles in Verilator. A test fails if the RTL no longer
+matches the saved reports.
+
+## Comparing architectures
+
+The Architectures tab runs one program of your choice on the RTL of all five versions and
+shows how each is built, its cycles and its total run time. It refuses programs that run
+bytes they stored themselves, because the pipeline cannot run those.
 
 ## Tests of the tools
 

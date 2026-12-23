@@ -1,7 +1,9 @@
 # SAP-1 8-bit CPU in SystemVerilog
 
 - An 8-bit CPU with 11 instructions, based on the SAP-1 ("Simple As Possible") teaching design
+- Architecture Studio: write, run and debug programs on the real RTL in a browser
 - Self-checking testbenches, all passing, including 300 random programs checked against a software model
+- Formally proved: every instruction does what the instruction set says, for any program of any length
 - Meets 100 MHz on a Zynq-7020 (ZedBoard) with 92 LUTs and 94 flip-flops
 
 > **Not tested on a real board yet.** Everything below comes from simulation
@@ -196,6 +198,52 @@ result is `fpga_impl/fpga_top.bit`.
 
 **Before programming a board, check jumper J18.** The reset button is set up for
 1.8 V. See "Before programming" in [NOTES.md](NOTES.md) for 2.5 V and 3.3 V.
+
+## Formal verification
+
+Simulation shows that the tested programs work. A formal proof covers every program.
+SymbiYosys (Yosys, with the cvc5 and z3 solvers) proves this for the baseline and for
+each version below:
+
+| Proof | Result |
+|---|---|
+| Every instruction gives the right registers, flags, memory and cycle count, for any program of any length | PASS |
+| RAM returns the last value written, for any length of time | PASS |
+| Every kind of check can really be reached | PASS |
+
+The proofs assume a reset at power-up. They cover the logic, not the timing or the board
+wrapper. For the pipeline the RAM is part of the first proof. Details are in
+[studio/README.md](studio/README.md#verification).
+
+## Architecture Studio
+
+![The workbench partway through an ADD instruction](docs/images/workbench.png)
+
+An assembler, a debugger that runs this repository's RTL in Verilator, a verification
+dashboard, and a comparison of five versions of the CPU. See
+[studio/README.md](studio/README.md) to install it.
+
+## Faster versions
+
+Vivado 2020.2 place-and-route of the CPU alone, without the ZedBoard wrapper, so these
+numbers do not compare with the table above. Cycles are for the Fibonacci program, counted
+in Verilator. **Not tested on a real board.**
+
+| Version | LUTs | Flip-flops | Shortest clock period | Cycles | Total run time |
+|---|---|---|---|---|---|
+| Baseline | 61 | 48 | 4.4 ns | 276 | 1214.4 ns |
+| No B register | 59 | 39 | 4.7 ns | 262 | 1231.4 ns, slower |
+| Direct fetch | 51 | 47 | 4.5 ns | 203 | 913.5 ns |
+| Both | 53 | 38 | 5.4 ns | 189 | 1020.6 ns |
+| 5-stage pipeline | 74 | 74 | 4.3 ns | 91 | 391.3 ns |
+
+Removing the B register saves cycles but slows the clock, so it is slower overall. The
+1.4% difference is within the noise of place and route. The pipeline has two memories
+where the SAP-1 has one, so it is not a like-for-like swap, and it cannot run programs
+that change their own instructions. More in [rtl_variants](rtl_variants/README.md).
+
+[docs/INTERVIEW.md](docs/INTERVIEW.md) has likely questions about the design, with short
+answers.
 
 ## How this was built
 

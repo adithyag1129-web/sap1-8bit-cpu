@@ -99,12 +99,16 @@ save a cycle. The price is a longer path: RAM and ALU now share one cycle.
 
 **Why was MAR in the way of fetching?**
 The baseline copies PC to the address register and only then reads RAM. Sending PC
-straight to the RAM address saves one cycle on every instruction, for one more
-multiplexer in front of the RAM.
+straight to the RAM address saves one cycle on every instruction. The RAM address now
+needs a choice between PC and MAR, yet the routed CPU got smaller: 51 LUTs instead of 61.
 
 **Fewer cycles means faster, right?**
 Only if the clock stays about as fast. Run time = cycles x clock period.
-@@PPA@@
+Removing the B register shows it: 276 cycles became 262, but the shortest clock period
+grew from 4.4 to 4.7 ns. Total run time went from 1214.4 to 1231.4 ns, so it is slower
+overall. The gap is only 1.4%, within the noise of place and route, so the honest summary
+is "it saves 9 flip-flops and no time". Direct fetch alone was best with one memory:
+203 x 4.5 ns = 913.5 ns.
 
 ## The pipeline
 
@@ -130,7 +134,8 @@ in 91 cycles: 4 to fill, 7 stalls and 7 taken jumps. That is 1.25, against 3.78 
 baseline (276 cycles).
 
 **What did the pipeline cost?**
-Separate program and data memories, more registers, and forwarding logic. Programs that
+74 LUTs instead of 61 and 74 flip-flops instead of 48. In return, Fibonacci takes
+391.3 ns instead of 1214.4 ns. Separate program and data memories, more registers, and forwarding logic. Programs that
 change their own instructions no longer work.
 
 **Are five stages the right number here?**
